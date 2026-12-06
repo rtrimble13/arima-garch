@@ -102,9 +102,11 @@ namespace {
 // Fit @p spec on the full @p data via the shared FitDriver and populate
 // the relevant subset of @p out_summary. Returns true on success.
 bool fitFullDataIntoSummary(const double* data, std::size_t n_obs,
-                            const ag::models::ArimaGarchSpec& spec,
+                            const ag::models::ArimaGarchSpec& spec, unsigned int seed,
                             ag::report::FitSummary& out_summary) {
-    auto outcome = ag::estimation::runFit(data, n_obs, spec);
+    ag::estimation::FitOptions options;
+    options.optimizer.seed = seed;
+    auto outcome = ag::estimation::runFit(data, n_obs, spec, options);
     if (!outcome || !outcome->converged) {
         return false;
     }
@@ -138,6 +140,7 @@ std::optional<double> ModelSelector::fitAndScore(const double* data, std::size_t
         }
 
         CrossValidationConfig cv_config(min_train_size);
+        cv_config.seed = seed_;
         auto cv_result = computeCrossValidationScore(data, n_obs, spec, cv_config);
         if (!cv_result.has_value()) {
             return std::nullopt;
@@ -145,14 +148,14 @@ std::optional<double> ModelSelector::fitAndScore(const double* data, std::size_t
 
         // We still fit on the full data to populate out_summary so the
         // selector can return parameters for the chosen model.
-        if (!fitFullDataIntoSummary(data, n_obs, spec, out_summary)) {
+        if (!fitFullDataIntoSummary(data, n_obs, spec, seed_, out_summary)) {
             return std::nullopt;
         }
         return cv_result->mse;
     }
 
     // IC-based selection: full-data fit IS the scoring step.
-    if (!fitFullDataIntoSummary(data, n_obs, spec, out_summary)) {
+    if (!fitFullDataIntoSummary(data, n_obs, spec, seed_, out_summary)) {
         return std::nullopt;
     }
     return extractScore(out_summary);

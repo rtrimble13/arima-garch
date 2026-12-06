@@ -63,10 +63,11 @@ inline ag::models::ArimaGarchSpec specOrFail(int p, int d, int q, int P, int Q) 
     }
 }
 
-/// Save a model file, or fail with exit code 5.
+/// Save a model file with the given metadata, or fail with exit code 5.
 inline void saveModelOrFail(const std::string& outputFile,
-                            const ag::models::composite::ArimaGarchModel& model) {
-    auto result = ag::io::JsonWriter::saveModel(outputFile, model);
+                            const ag::models::composite::ArimaGarchModel& model,
+                            const ag::io::ModelMetadata& metadata) {
+    auto result = ag::io::JsonWriter::saveModel(outputFile, model, metadata);
     if (!result) {
         throw OutputError("Failed to save model to " + outputFile + ": " + result.error().message);
     }
@@ -74,11 +75,11 @@ inline void saveModelOrFail(const std::string& outputFile,
 
 int handleFit(const std::string& dataFile, const std::string& arimaOrder,
               const std::string& garchOrder, const std::string& outputFile, bool no_header,
-              bool use_student_t, double student_t_df);
+              bool use_student_t, double student_t_df, unsigned int seed);
 
 int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int maxGarchP,
                  int maxGarchQ, const std::string& criterion, const std::string& outputFile,
-                 int topK, bool no_header);
+                 int topK, bool no_header, unsigned int seed);
 
 int handleForecast(const std::string& modelFile, int horizon, const std::string& outputFile);
 

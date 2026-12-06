@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ag/estimation/Optimizer.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 #include "ag/report/FitSummary.hpp"
@@ -211,8 +212,20 @@ public:
      */
     void setCriterion(SelectionCriterion criterion) noexcept { criterion_ = criterion; }
 
+    /**
+     * @brief Seed of the optimizer's restart generator for every candidate fit.
+     */
+    [[nodiscard]] unsigned int getSeed() const noexcept { return seed_; }
+
+    /**
+     * @brief Set the seed of the optimizer's restart generator.
+     * @param seed New seed (0 seeds from std::random_device: nondeterministic)
+     */
+    void setSeed(unsigned int seed) noexcept { seed_ = seed; }
+
 private:
-    SelectionCriterion criterion_;  // Information criterion for selection
+    SelectionCriterion criterion_;                         // Information criterion for selection
+    unsigned int seed_ = ag::estimation::kDefaultFitSeed;  // Restart generator seed
 
     /**
      * @brief Fit a single candidate model and compute its IC score.

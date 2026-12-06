@@ -80,14 +80,23 @@ nlohmann::json JsonWriter::toJson(const models::garch::GarchState& state) {
 }
 
 nlohmann::json JsonWriter::toJson(const ModelMetadata& metadata) {
-    return nlohmann::json{{"timestamp", metadata.timestamp},
-                          {"version", metadata.version},
-                          {"model_type", metadata.model_type}};
+    nlohmann::json j{{"timestamp", metadata.timestamp},
+                     {"version", metadata.version},
+                     {"model_type", metadata.model_type}};
+    if (metadata.seed.has_value()) {
+        j["seed"] = *metadata.seed;
+    }
+    return j;
 }
 
 nlohmann::json JsonWriter::toJson(const models::composite::ArimaGarchModel& model) {
+    return toJson(model, ModelMetadata());
+}
+
+nlohmann::json JsonWriter::toJson(const models::composite::ArimaGarchModel& model,
+                                  const ModelMetadata& metadata) {
     nlohmann::json j;
-    j["metadata"] = toJson(ModelMetadata());
+    j["metadata"] = toJson(metadata);
     j["spec"] = toJson(model.getSpec());
     j["parameters"] = nlohmann::json{{"arima", toJson(model.getArimaParams())},
                                      {"garch", toJson(model.getGarchParams())}};
@@ -130,6 +139,17 @@ expected<Success, JsonError> JsonWriter::saveModel(const std::filesystem::path& 
                                                    int indent) {
     try {
         nlohmann::json j = toJson(model);
+        return writeToFile(filepath, j, indent);
+    } catch (const std::exception& e) {
+        return unexpected<JsonError>({"Exception while saving model: " + std::string(e.what())});
+    }
+}
+
+expected<Success, JsonError> JsonWriter::saveModel(const std::filesystem::path& filepath,
+                                                   const models::composite::ArimaGarchModel& model,
+                                                   const ModelMetadata& metadata, int indent) {
+    try {
+        nlohmann::json j = toJson(model, metadata);
         return writeToFile(filepath, j, indent);
     } catch (const std::exception& e) {
         return unexpected<JsonError>({"Exception while saving model: " + std::string(e.what())});
@@ -315,7 +335,11 @@ expected<ModelMetadata, JsonError> JsonReader::metadataFromJson(const nlohmann::
         std::string timestamp = json.at("timestamp").get<std::string>();
         std::string version = json.at("version").get<std::string>();
         std::string model_type = json.at("model_type").get<std::string>();
-        return ModelMetadata(timestamp, version, model_type);
+        ModelMetadata metadata(timestamp, version, model_type);
+        if (json.contains("seed")) {
+            metadata.seed = json.at("seed").get<unsigned int>();
+        }
+        return metadata;
     } catch (const nlohmann::json::exception& e) {
         return unexpected<JsonError>(
             {"JSON parse error for ModelMetadata: " + std::string(e.what())});

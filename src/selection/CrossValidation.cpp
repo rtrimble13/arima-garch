@@ -45,7 +45,9 @@ computeCrossValidationScore(const double* data, std::size_t n_obs,
             const std::size_t train_size = window_end;
             const double actual_value = data[window_end];
 
-            auto outcome = ag::estimation::runFit(train_data, train_size, spec);
+            ag::estimation::FitOptions fit_options;
+            fit_options.optimizer.seed = config.seed;
+            auto outcome = ag::estimation::runFit(train_data, train_size, spec, fit_options);
             if (!outcome || !outcome->converged) {
                 continue;
             }

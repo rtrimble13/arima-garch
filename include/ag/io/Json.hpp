@@ -9,6 +9,7 @@
 #include "ag/util/Expected.hpp"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -34,6 +35,10 @@ struct ModelMetadata {
     std::string timestamp;   // ISO 8601 timestamp of when model was saved
     std::string version;     // Library version used to save the model
     std::string model_type;  // Type of model (e.g., "ArimaGarch")
+    // Seed of the optimizer's restart generator in the fit that produced the
+    // model. Written as "seed" when set; absent for a model that was not
+    // fitted by `ag` (or was saved before the field existed).
+    std::optional<unsigned int> seed;
 
     /**
      * @brief Construct metadata with current timestamp and library version.
@@ -113,6 +118,12 @@ public:
     static nlohmann::json toJson(const models::composite::ArimaGarchModel& model);
 
     /**
+     * @brief Serialize a complete ARIMA-GARCH model with the given metadata.
+     */
+    static nlohmann::json toJson(const models::composite::ArimaGarchModel& model,
+                                 const ModelMetadata& metadata);
+
+    /**
      * @brief Write a JSON object to a file.
      *
      * @param filepath Path to the output JSON file
@@ -134,6 +145,14 @@ public:
     static expected<Success, JsonError> saveModel(const std::filesystem::path& filepath,
                                                   const models::composite::ArimaGarchModel& model,
                                                   int indent = 2);
+
+    /**
+     * @brief Save an ARIMA-GARCH model with the given metadata (for example,
+     *        the seed of the fit that produced it).
+     */
+    static expected<Success, JsonError> saveModel(const std::filesystem::path& filepath,
+                                                  const models::composite::ArimaGarchModel& model,
+                                                  const ModelMetadata& metadata, int indent = 2);
 };
 
 /**
