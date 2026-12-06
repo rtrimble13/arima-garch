@@ -28,6 +28,17 @@ std::optional<EngineError> findNonFinite(const std::vector<double>& data) {
     return std::nullopt;
 }
 
+// A seed of 0 would seed the restart generator from std::random_device, and
+// the fit would not be reproducible. Fits are deterministic, so it is refused.
+std::optional<EngineError> checkSeed(unsigned int seed) {
+    if (seed == 0) {
+        return EngineError{"Invalid seed: 0 is not allowed (it would make the fit "
+                           "nondeterministic); use a positive seed",
+                           EngineErrorKind::InvalidArgument};
+    }
+    return std::nullopt;
+}
+
 }  // namespace
 
 Engine::Engine() {}
@@ -35,7 +46,7 @@ Engine::Engine() {}
 expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
                                              const models::ArimaGarchSpec& spec,
                                              bool compute_diagnostics, bool use_student_t,
-                                             double student_t_df) {
+                                             double student_t_df, unsigned int seed) {
     // Validate input
     if (data.size() < 10) {
         return unexpected<EngineError>(
@@ -55,6 +66,10 @@ expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
         return unexpected<EngineError>(*error);
     }
 
+    if (auto error = checkSeed(seed)) {
+        return unexpected<EngineError>(*error);
+    }
+
     if (use_student_t) {
         auto error = validateStudentTDF(student_t_df);
         if (!error.empty()) {
@@ -66,7 +81,7 @@ expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
         estimation::FitOptions options;
         options.innovation = use_student_t ? estimation::InnovationSpec::studentT(student_t_df)
                                            : estimation::InnovationSpec::normal();
-        options.optimizer.seed = 0;  // Engine historically used a nondeterministic seed.
+        options.optimizer.seed = seed;
 
         auto fit_outcome = estimation::runFit(data.data(), data.size(), spec, options);
         if (!fit_outcome) {
@@ -163,10 +178,9 @@ expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
     }
 }
 
-expected<SelectionResult, EngineError>
-Engine::auto_select(const std::vector<double>& data,
-                    const std::vector<models::ArimaGarchSpec>& candidates,
-                    selection::SelectionCriterion criterion, bool build_ranking) {
+expected<SelectionResult, EngineError> Engine::auto_select(
+    const std::vector<double>& data, const std::vector<models::ArimaGarchSpec>& candidates,
+    selection::SelectionCriterion criterion, bool build_ranking, unsigned int seed) {
     // Validate input
     if (data.size() < 10) {
         return unexpected<EngineError>(
@@ -183,9 +197,14 @@ Engine::auto_select(const std::vector<double>& data,
         return unexpected<EngineError>(*error);
     }
 
+    if (auto error = checkSeed(seed)) {
+        return unexpected<EngineError>(*error);
+    }
+
     try {
         // Step 1: Run model selection
         selection::ModelSelector selector(criterion);
+        selector.setSeed(seed);
         auto selection_result =
             selector.select(data.data(), data.size(), candidates, false, build_ranking);
 
@@ -195,7 +214,7 @@ Engine::auto_select(const std::vector<double>& data,
         }
 
         // Step 2: Fit the best model with diagnostics
-        auto fit_result = fit(data, selection_result->best_spec, true);
+        auto fit_result = fit(data, selection_result->best_spec, true, false, 2.0, seed);
 
         if (!fit_result) {
             return unexpected<EngineError>(

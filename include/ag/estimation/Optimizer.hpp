@@ -17,6 +17,14 @@ namespace ag::estimation {
 inline constexpr double CONSTRAINT_PENALTY = 1e10;
 
 /**
+ * @brief Default seed of the restart generator.
+ *
+ * Every fit uses a fixed seed unless the caller supplies another, so the same
+ * data, specification and options give the same parameters on every run.
+ */
+inline constexpr unsigned int kDefaultFitSeed = 42;
+
+/**
  * @brief Bundled configuration for the Nelder-Mead fit pipeline.
  *
  * Mirrors the production tuning previously hard-coded at multiple call
@@ -25,12 +33,12 @@ inline constexpr double CONSTRAINT_PENALTY = 1e10;
  * tighter (1e-8) and remain available for callers that want them.
  */
 struct OptimizerConfig {
-    double ftol = 1e-6;                // Function value tolerance
-    double xtol = 1e-6;                // Parameter tolerance
-    int max_iterations = 2000;         // Hard cap on iterations per restart
-    int restarts = 3;                  // Additional perturbed restarts (0 = single run)
-    double perturbation_scale = 0.15;  // Std-dev of normal perturbation per parameter
-    unsigned int seed = 42;            // RNG seed for perturbations; 0 = nondeterministic
+    double ftol = 1e-6;                   // Function value tolerance
+    double xtol = 1e-6;                   // Parameter tolerance
+    int max_iterations = 2000;            // Hard cap on iterations per restart
+    int restarts = 3;                     // Additional perturbed restarts (0 = single run)
+    double perturbation_scale = 0.15;     // Std-dev of normal perturbation per parameter
+    unsigned int seed = kDefaultFitSeed;  // RNG seed for perturbations; 0 = nondeterministic
 };
 
 /**
@@ -323,13 +331,14 @@ struct OptimizationResultWithRestarts : public OptimizationResult {
  * @param initial_params Starting point for first optimization
  * @param num_restarts Number of additional restarts (0 = no restarts, just initial run)
  * @param perturbation_scale Scale for parameter perturbation (typically 0.1 to 0.3)
- * @param seed Random seed for reproducibility (0 = random seed from clock)
+ * @param seed Seed of the restart generator (default kDefaultFitSeed). 0 seeds it
+ *        from std::random_device, so the result is not reproducible.
  * @return OptimizationResultWithRestarts containing best result and restart statistics
  * @throws std::invalid_argument if initial_params is empty or num_restarts is negative
  */
 [[nodiscard]] OptimizationResultWithRestarts
 optimizeWithRestarts(IOptimizer& optimizer, const IOptimizer::ObjectiveFunction& objective,
                      const std::vector<double>& initial_params, int num_restarts = 5,
-                     double perturbation_scale = 0.2, unsigned int seed = 0);
+                     double perturbation_scale = 0.2, unsigned int seed = kDefaultFitSeed);
 
 }  // namespace ag::estimation

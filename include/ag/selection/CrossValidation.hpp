@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ag/estimation/Optimizer.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 
@@ -40,6 +41,11 @@ struct CrossValidationConfig {
      * Future extensions could support multi-step forecasts.
      */
     int horizon;
+
+    /**
+     * @brief Seed of the optimizer's restart generator for every window's fit.
+     */
+    unsigned int seed = ag::estimation::kDefaultFitSeed;
 
     /**
      * @brief Construct a CrossValidationConfig with default horizon of 1.

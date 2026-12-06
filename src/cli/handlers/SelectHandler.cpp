@@ -13,7 +13,7 @@ namespace ag::cli {
 
 int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int maxGarchP,
                  int maxGarchQ, const std::string& criterion, const std::string& outputFile,
-                 int topK, bool no_header) {
+                 int topK, bool no_header, unsigned int seed) {
     return executeWithErrorHandling([&]() {
         // An unknown criterion is refused, never silently replaced by BIC.
         ag::selection::SelectionCriterion crit = ag::selection::SelectionCriterion::BIC;
@@ -43,7 +43,7 @@ int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int 
 
         ag::api::Engine engine;
         const bool build_ranking = (topK > 0);
-        auto select_result = engine.auto_select(data, candidates, crit, build_ranking);
+        auto select_result = engine.auto_select(data, candidates, crit, build_ranking, seed);
         if (!select_result) {
             throw engineFailure(select_result.error());
         }
@@ -56,6 +56,7 @@ int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int 
                    spec.arimaSpec.q, spec.garchSpec.p, spec.garchSpec.q);
         fmt::print("Candidates evaluated: {}\n", result.candidates_evaluated);
         fmt::print("Candidates failed: {}\n", result.candidates_failed);
+        fmt::print("Seed: {}\n", seed);
         fmt::print("AIC: {:.4f}\n", result.summary.aic);
         fmt::print("BIC: {:.4f}\n", result.summary.bic);
 
@@ -85,7 +86,9 @@ int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int 
         }
 
         if (!outputFile.empty()) {
-            saveModelOrFail(outputFile, *result.model);
+            ag::io::ModelMetadata metadata;
+            metadata.seed = seed;
+            saveModelOrFail(outputFile, *result.model, metadata);
             fmt::print("Model saved to {}\n", outputFile);
         }
 

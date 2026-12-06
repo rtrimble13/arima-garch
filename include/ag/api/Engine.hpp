@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ag/diagnostics/DiagnosticReport.hpp"
+#include "ag/estimation/Optimizer.hpp"
 #include "ag/forecasting/Forecaster.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
@@ -127,12 +128,17 @@ public:
      * @param compute_diagnostics Whether to compute diagnostic tests (default: true)
      * @param use_student_t Whether to use Student-t distribution for innovations (default: false)
      * @param student_t_df Degrees of freedom for Student-t distribution (default: 2.0, must be > 2)
+     * @param seed Seed of the optimizer's restart generator (default:
+     *        estimation::kDefaultFitSeed). The same data, specification, options
+     *        and seed give the same parameters, to the last bit. 0 is refused
+     *        (InvalidArgument): it would seed from std::random_device.
      * @return FitResult on success, EngineError on failure
      * @throws None - all errors returned via expected
      */
     [[nodiscard]] expected<FitResult, EngineError>
     fit(const std::vector<double>& data, const models::ArimaGarchSpec& spec,
-        bool compute_diagnostics = true, bool use_student_t = false, double student_t_df = 2.0);
+        bool compute_diagnostics = true, bool use_student_t = false, double student_t_df = 2.0,
+        unsigned int seed = estimation::kDefaultFitSeed);
 
     /**
      * @brief Automatically select and fit the best model from candidates.
@@ -150,6 +156,9 @@ public:
      * @param candidates Vector of candidate ARIMA-GARCH specifications
      * @param criterion Selection criterion (default: BIC)
      * @param build_ranking If true, include ranking of all models in result
+     * @param seed Seed of the optimizer's restart generator, used for every
+     *        candidate's fit and for the final fit (default:
+     *        estimation::kDefaultFitSeed; 0 is refused, as in fit())
      * @return SelectionResult on success, EngineError if all candidates fail
      * @throws None - all errors returned via expected
      */
@@ -157,7 +166,7 @@ public:
     auto_select(const std::vector<double>& data,
                 const std::vector<models::ArimaGarchSpec>& candidates,
                 selection::SelectionCriterion criterion = selection::SelectionCriterion::BIC,
-                bool build_ranking = false);
+                bool build_ranking = false, unsigned int seed = estimation::kDefaultFitSeed);
 
     /**
      * @brief Generate forecasts from a fitted model.

@@ -265,6 +265,13 @@ add_executable(test_api_engine
 target_link_libraries(test_api_engine PRIVATE arimagarch)
 add_test(NAME test_api_engine COMMAND test_api_engine)
 
+add_executable(test_fit_determinism
+    unit/test_fit_determinism.cpp
+    unit/test_framework.cpp
+)
+target_link_libraries(test_fit_determinism PRIVATE arimagarch)
+add_test(NAME test_fit_determinism COMMAND test_fit_determinism)
+
 add_executable(test_engine_student_t_diagnostics
     unit/test_engine_student_t_diagnostics.cpp
     unit/test_framework.cpp
@@ -299,7 +306,7 @@ target_link_libraries(test_placeholder PRIVATE arimagarch)
 # CLI tests: shell scripts that run the `ag` executable and check its exit
 # codes, output streams and files. They need bash, so they run on Unix only.
 if(UNIX)
-    foreach(cli_test test_cli_exit_codes)
+    foreach(cli_test test_cli_exit_codes test_cli_seed)
         add_test(NAME ${cli_test}
             COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cli/${cli_test}.sh $<TARGET_FILE:ag>)
     endforeach()

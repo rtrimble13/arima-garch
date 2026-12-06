@@ -180,7 +180,8 @@ The model JSON file has the following structure:
   "metadata": {
     "timestamp": "2024-01-15T10:30:00Z",
     "version": "0.1.0",
-    "model_type": "ArimaGarch"
+    "model_type": "ArimaGarch",
+    "seed": 42
   },
   "spec": {
     "arima": {
@@ -240,6 +241,15 @@ Contains information about when and how the model was created.
 - **`model_type`** (string): Type of model
   - Currently always `"ArimaGarch"`
   - Reserved for future model types
+
+- **`seed`** (integer, ≥ 1, optional): Seed of the optimizer's random restarts in
+  the fit that produced the model
+  - Written by `ag fit` and `ag select`: the value of `--seed`, `42` by default
+  - Fits are deterministic: the same data, specification, options and seed give
+    the same parameters to the last bit, so this field is what a caller needs to
+    reproduce the fit
+  - Absent from files written before it existed, and from models that were not
+    produced by a fit; the reader accepts files with or without it
 
 #### `spec` (object)
 

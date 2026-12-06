@@ -7,6 +7,7 @@
  */
 
 #include "ag/Version.hpp"
+#include "ag/estimation/Optimizer.hpp"
 
 #include <limits>
 #include <string>
@@ -18,6 +19,22 @@ namespace {
 
 // A count (horizon, length, paths) must be at least 1.
 const CLI::Range kPositiveCount(1, std::numeric_limits<int>::max());
+
+// A fit's seed. 0 would seed the optimizer's restart generator from
+// std::random_device, so it is refused: fits are deterministic. A value that
+// is not a number is left to CLI11's conversion, which reports it.
+const CLI::Validator kFitSeed(
+    [](std::string& value) -> std::string {
+        if (value.find_first_not_of('0') == std::string::npos && !value.empty()) {
+            return "a seed of 0 is refused: it would make the fit nondeterministic; "
+                   "give a positive seed";
+        }
+        return {};
+    },
+    "SEED>0", "FitSeed");
+
+const std::string kSeedHelp = "Seed of the optimizer's random restarts, a positive integer "
+                              "(default: 42). Recorded in the model file.";
 
 }  // namespace
 
@@ -39,6 +56,7 @@ int main(int argc, char* argv[]) {
     std::string fit_output_file;
     bool fit_no_header = false;
     double fit_student_t_df = 0.0;
+    unsigned int fit_seed = ag::estimation::kDefaultFitSeed;
 
     fit->add_option("-d,--data", fit_data_file,
                     "Input data file (CSV format, auto-detects first numeric column)")
@@ -51,11 +69,12 @@ int main(int argc, char* argv[]) {
     fit->add_option("--t-dist", fit_student_t_df,
                     "Use Student-t distribution with specified degrees of freedom (default: 2.0)")
         ->check(CLI::PositiveNumber);
+    fit->add_option("--seed", fit_seed, kSeedHelp)->check(kFitSeed);
     fit->callback([&]() {
         const bool use_student_t = fit->count("--t-dist") > 0;
         const double df = use_student_t ? fit_student_t_df : 2.0;
         exit_code = ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order,
-                                       fit_output_file, fit_no_header, use_student_t, df);
+                                       fit_output_file, fit_no_header, use_student_t, df, fit_seed);
     });
 
     // ----- select -----
@@ -70,6 +89,7 @@ int main(int argc, char* argv[]) {
     std::string select_output_file;
     int select_top_k = 0;
     bool select_no_header = false;
+    unsigned int select_seed = ag::estimation::kDefaultFitSeed;
 
     select
         ->add_option("-d,--data", select_data_file,
@@ -87,11 +107,12 @@ int main(int argc, char* argv[]) {
                        "Display top K models in ranking table (default: 0, disabled)");
     select->add_flag("--no-header", select_no_header,
                      "CSV file has no header row (default: expect header)");
+    select->add_option("--seed", select_seed, kSeedHelp)->check(kFitSeed);
     select->callback([&]() {
         exit_code =
             ag::cli::handleSelect(select_data_file, select_max_p, select_max_d, select_max_q,
                                   select_max_garch_p, select_max_garch_q, select_criterion,
-                                  select_output_file, select_top_k, select_no_header);
+                                  select_output_file, select_top_k, select_no_header, select_seed);
     });
 
     // ----- forecast -----
