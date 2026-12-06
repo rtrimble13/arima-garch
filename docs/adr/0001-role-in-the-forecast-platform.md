@@ -1,6 +1,6 @@
 # ADR 0001: arima-garch is the independent reference for the forecast platform's GARCH models, not its production engine
 
-- Status: Proposed
+- Status: Accepted (G1, 2026-12-06)
 - Date: 2026-12-06
 - Related: [roadmap.md](../roadmap.md) (milestone VM-A0, the fixes this decision
   requires); fafnir's

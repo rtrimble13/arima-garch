@@ -41,4 +41,4 @@ The plan that follows from the records is in [roadmap.md](../roadmap.md).
 
 | ADR | Decision | Status | RV-IDs |
 |---|---|---|---|
-| [0001](0001-role-in-the-forecast-platform.md) | arima-garch is the independent reference that norn's CI cross-checks its GARCH implementation against, not the forecast platform's production engine | Proposed | RV10, RV11 |
+| [0001](0001-role-in-the-forecast-platform.md) | arima-garch is the independent reference that norn's CI cross-checks its GARCH implementation against, not the forecast platform's production engine | Accepted | RV10, RV11 |
