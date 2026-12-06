@@ -1,27 +1,74 @@
 #pragma once
 
 // Subcommand handler declarations for the `ag` CLI. Each function returns
-// a process exit code (0 = success, non-zero = error).
+// a process exit code from CliErrors.hpp (0 = success).
 
-#include <exception>
+#include "ag/cli/CliUtils.hpp"
+#include "ag/io/Json.hpp"
+#include "ag/models/ArimaGarchSpec.hpp"
+#include "ag/models/composite/ArimaGarchModel.hpp"
+
+#include <stdexcept>
 #include <string>
+#include <tuple>
+#include <vector>
 
-#include <fmt/core.h>
+#include "CliErrors.hpp"
 
 namespace ag::cli {
 
-/**
- * @brief Run a callable, mapping any std::exception it throws to exit code 1
- *        with the exception message printed to stdout. Shared by every CLI
- *        handler so error formatting stays uniform.
- */
-template <typename Func>
-int executeWithErrorHandling(Func&& func) {
+/// Read the data file, or fail with exit code 3.
+inline std::vector<double> readDataOrFail(const std::string& dataFile, bool has_header) {
     try {
-        return func();
+        return loadData(dataFile, has_header);
     } catch (const std::exception& e) {
-        fmt::print("Error: {}\n", e.what());
-        return 1;
+        throw InputError(e.what());
+    }
+}
+
+/// Read a model file, or fail with exit code 3.
+inline ag::models::composite::ArimaGarchModel readModelOrFail(const std::string& modelFile) {
+    auto result = ag::io::JsonReader::loadModel(modelFile);
+    if (!result) {
+        throw InputError("Failed to load model from " + modelFile + ": " + result.error().message);
+    }
+    return std::move(*result);
+}
+
+/// Parse an ARIMA order argument, or fail with exit code 2.
+inline std::tuple<int, int, int> arimaOrderOrFail(const std::string& order) {
+    try {
+        return parseArimaOrder(order);
+    } catch (const std::exception& e) {
+        throw UsageError(e.what());
+    }
+}
+
+/// Parse a GARCH order argument, or fail with exit code 2.
+inline std::tuple<int, int> garchOrderOrFail(const std::string& order) {
+    try {
+        return parseGarchOrder(order);
+    } catch (const std::exception& e) {
+        throw UsageError(e.what());
+    }
+}
+
+/// Build a model specification from orders given on the command line, or
+/// fail with exit code 2 (for example, a negative order).
+inline ag::models::ArimaGarchSpec specOrFail(int p, int d, int q, int P, int Q) {
+    try {
+        return ag::models::ArimaGarchSpec(p, d, q, P, Q);
+    } catch (const std::exception& e) {
+        throw UsageError(std::string("Invalid model specification: ") + e.what());
+    }
+}
+
+/// Save a model file, or fail with exit code 5.
+inline void saveModelOrFail(const std::string& outputFile,
+                            const ag::models::composite::ArimaGarchModel& model) {
+    auto result = ag::io::JsonWriter::saveModel(outputFile, model);
+    if (!result) {
+        throw OutputError("Failed to save model to " + outputFile + ": " + result.error().message);
     }
 }
 

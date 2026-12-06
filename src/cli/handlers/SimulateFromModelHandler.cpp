@@ -1,4 +1,3 @@
-#include "ag/io/Json.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 #include "ag/simulation/ArimaGarchSimulator.hpp"
 #include "ag/stats/Descriptive.hpp"
@@ -20,13 +19,7 @@ int handleSimulateFromModel(const std::string& modelFile, int numPaths, int leng
                             unsigned int seed, const std::string& outputFile, bool computeStats) {
     return executeWithErrorHandling([&]() {
         fmt::print("Loading model from {}...\n", modelFile);
-        auto model_result = ag::io::JsonReader::loadModel(modelFile);
-        if (!model_result) {
-            fmt::print("Error: Failed to load model from {}\n", modelFile);
-            return 1;
-        }
-
-        auto& model = *model_result;
+        const auto model = readModelOrFail(modelFile);
         const auto& spec = model.getSpec();
         fmt::print("Model: ARIMA({},{},{})-GARCH({},{})\n", spec.arimaSpec.p, spec.arimaSpec.d,
                    spec.arimaSpec.q, spec.garchSpec.p, spec.garchSpec.q);
@@ -53,19 +46,16 @@ int handleSimulateFromModel(const std::string& modelFile, int numPaths, int leng
         fmt::print("✅ Simulation completed\n");
 
         if (!outputFile.empty()) {
-            std::ofstream file(outputFile);
-            if (!file) {
-                fmt::print("Error: Failed to open output file {}\n", outputFile);
-                return 1;
-            }
-            file << "path,observation,return,volatility\n";
-            for (int path = 0; path < numPaths; ++path) {
-                const auto& result = all_paths[path];
-                for (std::size_t i = 0; i < result.returns.size(); ++i) {
-                    file << (path + 1) << "," << (i + 1) << "," << result.returns[i] << ","
-                         << result.volatilities[i] << "\n";
+            writeTextFile(outputFile, [&](std::ofstream& file) {
+                file << "path,observation,return,volatility\n";
+                for (int path = 0; path < numPaths; ++path) {
+                    const auto& result = all_paths[path];
+                    for (std::size_t i = 0; i < result.returns.size(); ++i) {
+                        file << (path + 1) << "," << (i + 1) << "," << result.returns[i] << ","
+                             << result.volatilities[i] << "\n";
+                    }
                 }
-            }
+            });
             fmt::print("Simulation results saved to {}\n", outputFile);
         }
 
@@ -102,7 +92,7 @@ int handleSimulateFromModel(const std::string& modelFile, int numPaths, int leng
             fmt::print("\n");
         }
 
-        return 0;
+        return kExitOk;
     });
 }
 

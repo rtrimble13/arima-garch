@@ -8,15 +8,28 @@
 
 #include "ag/Version.hpp"
 
+#include <limits>
 #include <string>
 
 #include "Handlers.hpp"
 #include <CLI/CLI.hpp>
 
+namespace {
+
+// A count (horizon, length, paths) must be at least 1.
+const CLI::Range kPositiveCount(1, std::numeric_limits<int>::max());
+
+}  // namespace
+
 int main(int argc, char* argv[]) {
     CLI::App app{"ARIMA-GARCH Time Series Modeling CLI", "ag"};
     app.require_subcommand(0, 1);
     app.set_version_flag("--version,-v", ag::kVersion);
+
+    // Each subcommand's callback stores its handler's exit code here. CLI11's
+    // callbacks return void, so a handler's return value would otherwise be
+    // lost and every failure would exit 0.
+    int exit_code = ag::cli::kExitOk;
 
     // ----- fit -----
     auto* fit = app.add_subcommand("fit", "Fit ARIMA-GARCH model to time series data");
@@ -41,8 +54,8 @@ int main(int argc, char* argv[]) {
     fit->callback([&]() {
         const bool use_student_t = fit->count("--t-dist") > 0;
         const double df = use_student_t ? fit_student_t_df : 2.0;
-        return ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order, fit_output_file,
-                                  fit_no_header, use_student_t, df);
+        exit_code = ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order,
+                                       fit_output_file, fit_no_header, use_student_t, df);
     });
 
     // ----- select -----
@@ -75,9 +88,10 @@ int main(int argc, char* argv[]) {
     select->add_flag("--no-header", select_no_header,
                      "CSV file has no header row (default: expect header)");
     select->callback([&]() {
-        return ag::cli::handleSelect(select_data_file, select_max_p, select_max_d, select_max_q,
-                                     select_max_garch_p, select_max_garch_q, select_criterion,
-                                     select_output_file, select_top_k, select_no_header);
+        exit_code =
+            ag::cli::handleSelect(select_data_file, select_max_p, select_max_d, select_max_q,
+                                  select_max_garch_p, select_max_garch_q, select_criterion,
+                                  select_output_file, select_top_k, select_no_header);
     });
 
     // ----- forecast -----
@@ -88,12 +102,15 @@ int main(int argc, char* argv[]) {
 
     forecast->add_option("-m,--model", forecast_model_file, "Input model file (JSON format)")
         ->required();
-    forecast->add_option("-n,--horizon", forecast_horizon,
-                         "Forecast horizon (number of steps ahead, default: 10)");
+    forecast
+        ->add_option("-n,--horizon", forecast_horizon,
+                     "Forecast horizon (number of steps ahead, default: 10)")
+        ->check(kPositiveCount);
     forecast->add_option("-o,--output,--out", forecast_output_file,
                          "Output forecast file (CSV format)");
     forecast->callback([&]() {
-        return ag::cli::handleForecast(forecast_model_file, forecast_horizon, forecast_output_file);
+        exit_code =
+            ag::cli::handleForecast(forecast_model_file, forecast_horizon, forecast_output_file);
     });
 
     // ----- sim (synthetic from spec) -----
@@ -109,8 +126,10 @@ int main(int argc, char* argv[]) {
         ->required();
     simulate->add_option("-g,--garch", sim_garch_order, "GARCH order as p,q (e.g., 1,1)")
         ->required();
-    simulate->add_option("-n,--length", sim_length,
-                         "Number of observations to simulate (default: 1000)");
+    simulate
+        ->add_option("-n,--length", sim_length,
+                     "Number of observations to simulate (default: 1000)")
+        ->check(kPositiveCount);
     simulate->add_option("-s,--seed", sim_seed, "Random seed (default: 42)");
     simulate->add_option("-o,--output,--out", sim_output_file, "Output data file (CSV format)")
         ->required();
@@ -121,8 +140,8 @@ int main(int argc, char* argv[]) {
     simulate->callback([&]() {
         const bool use_student_t = simulate->count("--t-dist") > 0;
         const double df = use_student_t ? sim_student_t_df : 2.0;
-        return ag::cli::handleSimulate(sim_arima_order, sim_garch_order, sim_length, sim_seed,
-                                       sim_output_file, use_student_t, df);
+        exit_code = ag::cli::handleSimulate(sim_arima_order, sim_garch_order, sim_length, sim_seed,
+                                            sim_output_file, use_student_t, df);
     });
 
     // ----- simulate (multi-path from saved model) -----
@@ -137,10 +156,13 @@ int main(int argc, char* argv[]) {
 
     simulate_model->add_option("-m,--model", simmodel_model_file, "Input model file (JSON format)")
         ->required();
-    simulate_model->add_option("-p,--paths", simmodel_num_paths,
-                               "Number of simulation paths (default: 1)");
-    simulate_model->add_option("-n,--length", simmodel_length,
-                               "Number of observations per path (default: 1000)");
+    simulate_model
+        ->add_option("-p,--paths", simmodel_num_paths, "Number of simulation paths (default: 1)")
+        ->check(kPositiveCount);
+    simulate_model
+        ->add_option("-n,--length", simmodel_length,
+                     "Number of observations per path (default: 1000)")
+        ->check(kPositiveCount);
     simulate_model->add_option("-s,--seed", simmodel_seed, "Random seed (default: 42)");
     simulate_model
         ->add_option("-o,--output,--out", simmodel_output_file,
@@ -149,9 +171,9 @@ int main(int argc, char* argv[]) {
     simulate_model->add_flag("--stats", simmodel_compute_stats,
                              "Compute and display summary statistics");
     simulate_model->callback([&]() {
-        return ag::cli::handleSimulateFromModel(simmodel_model_file, simmodel_num_paths,
-                                                simmodel_length, simmodel_seed,
-                                                simmodel_output_file, simmodel_compute_stats);
+        exit_code = ag::cli::handleSimulateFromModel(simmodel_model_file, simmodel_num_paths,
+                                                     simmodel_length, simmodel_seed,
+                                                     simmodel_output_file, simmodel_compute_stats);
     });
 
     // ----- diagnostics -----
@@ -172,10 +194,17 @@ int main(int argc, char* argv[]) {
     diagnostics->add_flag("--no-header", diag_no_header,
                           "CSV file has no header row (default: expect header)");
     diagnostics->callback([&]() {
-        return ag::cli::handleDiagnostics(diag_model_file, diag_data_file, diag_output_file,
-                                          diag_no_header);
+        exit_code = ag::cli::handleDiagnostics(diag_model_file, diag_data_file, diag_output_file,
+                                               diag_no_header);
     });
 
-    CLI11_PARSE(app, argc, argv);
-    return 0;
+    try {
+        app.parse(argc, argv);
+    } catch (const CLI::ParseError& e) {
+        // --help and --version arrive here too, with CLI11's exit code 0;
+        // app.exit prints them to stdout and real parse errors to stderr.
+        const int cli11_code = app.exit(e);
+        return cli11_code == 0 ? ag::cli::kExitOk : ag::cli::kExitUsage;
+    }
+    return exit_code;
 }

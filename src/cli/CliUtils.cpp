@@ -35,7 +35,8 @@ std::vector<double> loadData(const std::string& filepath, bool has_header) {
 
     auto result = ag::io::CsvReader::read(filepath, options);
     if (!result) {
-        throw std::runtime_error("Failed to read data from file: " + filepath);
+        throw std::runtime_error("Failed to read data from file: " + filepath + ": " +
+                                 result.error().message);
     }
 
     // Convert TimeSeries to vector
