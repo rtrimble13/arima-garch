@@ -7,9 +7,28 @@
 #include "ag/selection/InformationCriteria.hpp"
 
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 
 namespace ag::api {
+
+namespace {
+
+// Non-finite observations are invalid input. Reject them here, before the
+// estimator, so they are reported as bad data rather than as a fit that did
+// not converge.
+std::optional<EngineError> findNonFinite(const std::vector<double>& data) {
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        if (!std::isfinite(data[i])) {
+            return EngineError{"Invalid data: non-finite value (NaN or Inf) at index " +
+                                   std::to_string(i),
+                               EngineErrorKind::InvalidInput};
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
 
 Engine::Engine() {}
 
@@ -19,21 +38,27 @@ expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
                                              double student_t_df) {
     // Validate input
     if (data.size() < 10) {
-        return unexpected<EngineError>({"Insufficient data: need at least 10 observations, got " +
-                                        std::to_string(data.size())});
+        return unexpected<EngineError>(
+            {"Insufficient data: need at least 10 observations, got " + std::to_string(data.size()),
+             EngineErrorKind::InvalidInput});
     }
 
     if (data.size() <= spec.totalParamCount()) {
         return unexpected<EngineError>(
             {"Insufficient data: need more observations than parameters. Got " +
-             std::to_string(data.size()) + " observations but need " +
-             std::to_string(spec.totalParamCount()) + " parameters"});
+                 std::to_string(data.size()) + " observations but need " +
+                 std::to_string(spec.totalParamCount()) + " parameters",
+             EngineErrorKind::InvalidInput});
+    }
+
+    if (auto error = findNonFinite(data)) {
+        return unexpected<EngineError>(*error);
     }
 
     if (use_student_t) {
         auto error = validateStudentTDF(student_t_df);
         if (!error.empty()) {
-            return unexpected<EngineError>({error});
+            return unexpected<EngineError>({error, EngineErrorKind::InvalidArgument});
         }
     }
 
@@ -46,11 +71,13 @@ expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
         auto fit_outcome = estimation::runFit(data.data(), data.size(), spec, options);
         if (!fit_outcome) {
             return unexpected<EngineError>(
-                {"Optimization failed: null or empty data passed to fit pipeline"});
+                {"Optimization failed: null or empty data passed to fit pipeline",
+                 EngineErrorKind::InvalidInput});
         }
         if (!fit_outcome->converged) {
             return unexpected<EngineError>(
-                {"Optimization failed to converge: " + fit_outcome->message});
+                {"Optimization failed to converge: " + fit_outcome->message,
+                 EngineErrorKind::EstimationFailed});
         }
 
         // Build the fitted model from the converged parameters.
@@ -131,7 +158,8 @@ expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
         return FitResult(fitted_model, summary);
 
     } catch (const std::exception& e) {
-        return unexpected<EngineError>({"Fit failed: " + std::string(e.what())});
+        return unexpected<EngineError>(
+            {"Fit failed: " + std::string(e.what()), EngineErrorKind::EstimationFailed});
     }
 }
 
@@ -141,12 +169,18 @@ Engine::auto_select(const std::vector<double>& data,
                     selection::SelectionCriterion criterion, bool build_ranking) {
     // Validate input
     if (data.size() < 10) {
-        return unexpected<EngineError>({"Insufficient data: need at least 10 observations, got " +
-                                        std::to_string(data.size())});
+        return unexpected<EngineError>(
+            {"Insufficient data: need at least 10 observations, got " + std::to_string(data.size()),
+             EngineErrorKind::InvalidInput});
     }
 
     if (candidates.empty()) {
-        return unexpected<EngineError>({"No candidate models provided"});
+        return unexpected<EngineError>(
+            {"No candidate models provided", EngineErrorKind::InvalidArgument});
+    }
+
+    if (auto error = findNonFinite(data)) {
+        return unexpected<EngineError>(*error);
     }
 
     try {
@@ -156,8 +190,8 @@ Engine::auto_select(const std::vector<double>& data,
             selector.select(data.data(), data.size(), candidates, false, build_ranking);
 
         if (!selection_result) {
-            return unexpected<EngineError>(
-                {"Model selection failed: all candidates failed to fit"});
+            return unexpected<EngineError>({"Model selection failed: all candidates failed to fit",
+                                            EngineErrorKind::EstimationFailed});
         }
 
         // Step 2: Fit the best model with diagnostics
@@ -165,7 +199,8 @@ Engine::auto_select(const std::vector<double>& data,
 
         if (!fit_result) {
             return unexpected<EngineError>(
-                {"Failed to fit selected model: " + fit_result.error().message});
+                {"Failed to fit selected model: " + fit_result.error().message,
+                 fit_result.error().kind});
         }
 
         // Step 3: Create SelectionResult and transfer ranking
@@ -177,7 +212,8 @@ Engine::auto_select(const std::vector<double>& data,
         return result;
 
     } catch (const std::exception& e) {
-        return unexpected<EngineError>({"Auto-selection failed: " + std::string(e.what())});
+        return unexpected<EngineError>(
+            {"Auto-selection failed: " + std::string(e.what()), EngineErrorKind::EstimationFailed});
     }
 }
 
@@ -186,7 +222,8 @@ Engine::forecast(const models::composite::ArimaGarchModel& model, int horizon) {
     // Validate input
     if (horizon <= 0) {
         return unexpected<EngineError>(
-            {"Invalid horizon: must be positive, got " + std::to_string(horizon)});
+            {"Invalid horizon: must be positive, got " + std::to_string(horizon),
+             EngineErrorKind::InvalidArgument});
     }
 
     try {
@@ -205,13 +242,14 @@ Engine::simulate(const models::ArimaGarchSpec& spec,
     // Validate input
     if (length <= 0) {
         return unexpected<EngineError>(
-            {"Invalid length: must be positive, got " + std::to_string(length)});
+            {"Invalid length: must be positive, got " + std::to_string(length),
+             EngineErrorKind::InvalidArgument});
     }
 
     if (use_student_t) {
         auto error = validateStudentTDF(student_t_df);
         if (!error.empty()) {
-            return unexpected<EngineError>({error});
+            return unexpected<EngineError>({error, EngineErrorKind::InvalidArgument});
         }
     }
 

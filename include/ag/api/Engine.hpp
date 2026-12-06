@@ -15,10 +15,25 @@
 namespace ag::api {
 
 /**
+ * @brief What kind of failure an EngineError reports.
+ *
+ * Callers such as the `ag` CLI map the kind to a stable exit status, so a
+ * failure is classified where it is detected rather than guessed from the
+ * message text.
+ */
+enum class EngineErrorKind {
+    InvalidArgument,   ///< An argument is out of range (horizon, length, df, ...)
+    InvalidInput,      ///< The data cannot be modelled (too short, non-finite values)
+    EstimationFailed,  ///< The estimator ran and did not produce a fit
+    Internal           ///< Any other failure
+};
+
+/**
  * @brief Error type for Engine operations.
  */
 struct EngineError {
     std::string message;
+    EngineErrorKind kind = EngineErrorKind::Internal;
 };
 
 /**

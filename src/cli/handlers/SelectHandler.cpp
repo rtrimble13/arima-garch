@@ -1,6 +1,4 @@
 #include "ag/api/Engine.hpp"
-#include "ag/cli/CliUtils.hpp"
-#include "ag/io/Json.hpp"
 #include "ag/report/FitSummary.hpp"
 #include "ag/selection/CandidateGrid.hpp"
 #include "ag/selection/ModelSelector.hpp"
@@ -17,8 +15,23 @@ int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int 
                  int maxGarchQ, const std::string& criterion, const std::string& outputFile,
                  int topK, bool no_header) {
     return executeWithErrorHandling([&]() {
+        // An unknown criterion is refused, never silently replaced by BIC.
+        ag::selection::SelectionCriterion crit = ag::selection::SelectionCriterion::BIC;
+        if (criterion == "BIC") {
+            crit = ag::selection::SelectionCriterion::BIC;
+        } else if (criterion == "AIC") {
+            crit = ag::selection::SelectionCriterion::AIC;
+        } else if (criterion == "AICc") {
+            crit = ag::selection::SelectionCriterion::AICc;
+        } else if (criterion == "CV") {
+            crit = ag::selection::SelectionCriterion::CV;
+        } else {
+            throw UsageError("Unknown selection criterion '" + criterion +
+                             "': use BIC, AIC, AICc or CV");
+        }
+
         fmt::print("Loading data from {}...\n", dataFile);
-        auto data = loadData(dataFile, !no_header);
+        auto data = readDataOrFail(dataFile, !no_header);
         fmt::print("Loaded {} observations\n", data.size());
 
         ag::selection::CandidateGridConfig config(maxP, maxD, maxQ, maxGarchP, maxGarchQ);
@@ -28,21 +41,11 @@ int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int 
         fmt::print("Generated {} candidate models\n", candidates.size());
         fmt::print("Performing model selection using {}...\n", criterion);
 
-        ag::selection::SelectionCriterion crit = ag::selection::SelectionCriterion::BIC;
-        if (criterion == "AIC") {
-            crit = ag::selection::SelectionCriterion::AIC;
-        } else if (criterion == "AICc") {
-            crit = ag::selection::SelectionCriterion::AICc;
-        } else if (criterion == "CV") {
-            crit = ag::selection::SelectionCriterion::CV;
-        }
-
         ag::api::Engine engine;
         const bool build_ranking = (topK > 0);
         auto select_result = engine.auto_select(data, candidates, crit, build_ranking);
         if (!select_result) {
-            fmt::print("Error: {}\n", select_result.error().message);
-            return 1;
+            throw engineFailure(select_result.error());
         }
 
         auto& result = select_result.value();
@@ -82,16 +85,12 @@ int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int 
         }
 
         if (!outputFile.empty()) {
-            auto save_result = ag::io::JsonWriter::saveModel(outputFile, *result.model);
-            if (save_result) {
-                fmt::print("Model saved to {}\n", outputFile);
-            } else {
-                fmt::print("Warning: Failed to save model to {}\n", outputFile);
-            }
+            saveModelOrFail(outputFile, *result.model);
+            fmt::print("Model saved to {}\n", outputFile);
         }
 
         fmt::print("\n{}\n", ag::report::generateTextReport(result.summary));
-        return 0;
+        return kExitOk;
     });
 }
 

@@ -1,5 +1,4 @@
 #include "ag/api/Engine.hpp"
-#include "ag/cli/CliUtils.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 
@@ -15,9 +14,9 @@ int handleSimulate(const std::string& arimaOrder, const std::string& garchOrder,
                    unsigned int seed, const std::string& outputFile, bool use_student_t,
                    double student_t_df) {
     return executeWithErrorHandling([&]() {
-        auto [p, d, q] = parseArimaOrder(arimaOrder);
-        auto [P, Q] = parseGarchOrder(garchOrder);
-        ag::models::ArimaGarchSpec spec(p, d, q, P, Q);
+        auto [p, d, q] = arimaOrderOrFail(arimaOrder);
+        auto [P, Q] = garchOrderOrFail(garchOrder);
+        const ag::models::ArimaGarchSpec spec = specOrFail(p, d, q, P, Q);
 
         ag::models::composite::ArimaGarchParameters params(spec);
         params.arima_params.intercept = 0.0;
@@ -40,27 +39,23 @@ int handleSimulate(const std::string& arimaOrder, const std::string& garchOrder,
         ag::api::Engine engine;
         auto sim_result = engine.simulate(spec, params, length, seed, use_student_t, student_t_df);
         if (!sim_result) {
-            fmt::print("Error: {}\n", sim_result.error().message);
-            return 1;
+            throw engineFailure(sim_result.error());
         }
 
         fmt::print("✅ Simulation completed\n");
 
         if (!outputFile.empty()) {
-            std::ofstream file(outputFile);
-            if (!file) {
-                fmt::print("Warning: Failed to open output file {}\n", outputFile);
-                return 0;
-            }
-            file << "observation,return,volatility\n";
-            for (size_t i = 0; i < sim_result.value().returns.size(); ++i) {
-                file << (i + 1) << "," << sim_result.value().returns[i] << ","
-                     << sim_result.value().volatilities[i] << "\n";
-            }
+            writeTextFile(outputFile, [&](std::ofstream& file) {
+                file << "observation,return,volatility\n";
+                for (size_t i = 0; i < sim_result.value().returns.size(); ++i) {
+                    file << (i + 1) << "," << sim_result.value().returns[i] << ","
+                         << sim_result.value().volatilities[i] << "\n";
+                }
+            });
             fmt::print("Simulation saved to {}\n", outputFile);
         }
 
-        return 0;
+        return kExitOk;
     });
 }
 

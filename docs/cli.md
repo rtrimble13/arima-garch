@@ -34,6 +34,26 @@ To see version information:
 ag --version
 ```
 
+## Exit codes
+
+Every subcommand exits with one of these codes. They are stable: a script or CI job
+can rely on them.
+
+| Code | Meaning | Examples |
+|---|---|---|
+| `0` | Success: the command did everything it was asked | `--help`, `--version`, a fit whose model file was written |
+| `1` | Unexpected error | an internal failure not covered below |
+| `2` | Usage: bad or missing arguments | a missing required option, an unknown option, a malformed order (`-a 1,x`), a negative order, an unknown `--criterion`, `--t-dist` of 2 or less, a horizon, length or path count below 1 |
+| `3` | An input is unreadable or invalid | a data file that does not exist or cannot be parsed, a model file that cannot be read or lacks a required field, data with a non-finite value, too few observations |
+| `4` | Estimation failed | the optimizer did not converge, the estimator could not initialise (for example, too few observations left after differencing), every candidate in `select` failed |
+| `5` | An output could not be written | a model, forecast, simulation or diagnostics file that cannot be opened, written or closed cleanly |
+
+**Streams.** Every error and warning is written to stderr, as a single line starting
+with `Error:` or `Warning:` (argument errors are CLI11's own message). stdout carries only
+the report the command was asked for, and the progress lines that precede it. A file
+that could not be written is always an error with exit code `5`, never a warning: when
+`ag fit -o model.json` exits `0`, `model.json` was written in full.
+
 ## Subcommands
 
 ### 1. `fit` - Fit ARIMA-GARCH Model
@@ -91,7 +111,7 @@ ag select -d <data_file> [--max-p <p>] [--max-d <d>] [--max-q <q>] \
 - `--max-q` (default: 2): Maximum ARIMA MA order
 - `--max-garch-p` (default: 1): Maximum GARCH p order
 - `--max-garch-q` (default: 1): Maximum GARCH q order
-- `-c, --criterion` (default: BIC): Selection criterion (`BIC`, `AIC`, `AICc`, or `CV`)
+- `-c, --criterion` (default: BIC): Selection criterion (`BIC`, `AIC`, `AICc`, or `CV`). Any other value is refused (exit `2`)
 - `-o, --output` (optional): Output model file in JSON format
 - `--top-k` (optional): Display top K models in ranking table
 - `--no-header` (optional): CSV file has no header row (default: expect header)
@@ -421,12 +441,14 @@ ag simulate -m model.json -p 1 -n 100 -s 12345 -o sim2.csv --stats
 
 ## Error Handling
 
-The CLI provides informative error messages for common issues:
+The CLI stops with an error message on stderr and a non-zero exit code (see
+[Exit codes](#exit-codes)) for common issues:
 
-- **Insufficient data**: At least 10 observations required, more recommended
-- **Convergence failure**: Try different initial values or simpler models
-- **Invalid model specification**: Check that p, d, q, P, Q are non-negative integers
-- **File not found**: Verify file paths are correct
+- **Insufficient data**: At least 10 observations required, more recommended (exit `3`)
+- **Convergence failure**: Try different initial values or simpler models (exit `4`)
+- **Invalid model specification**: Check that p, d, q, P, Q are non-negative integers (exit `2`)
+- **File not found**: Verify file paths are correct (exit `3`)
+- **Output not writable**: Check that the output directory exists and is writable (exit `5`)
 
 ## Getting Help
 

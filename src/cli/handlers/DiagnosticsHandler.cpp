@@ -1,6 +1,4 @@
-#include "ag/cli/CliUtils.hpp"
 #include "ag/diagnostics/DiagnosticReport.hpp"
-#include "ag/io/Json.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 
 #include <algorithm>
@@ -18,20 +16,19 @@ int handleDiagnostics(const std::string& modelFile, const std::string& dataFile,
                       const std::string& outputFile, bool no_header) {
     return executeWithErrorHandling([&]() {
         fmt::print("Loading model from {}...\n", modelFile);
-        auto model_result = ag::io::JsonReader::loadModel(modelFile);
-        if (!model_result) {
-            fmt::print("Error: Failed to load model from {}\n", modelFile);
-            return 1;
-        }
+        const auto model = readModelOrFail(modelFile);
 
         fmt::print("Loading data from {}...\n", dataFile);
-        auto data = loadData(dataFile, !no_header);
+        auto data = readDataOrFail(dataFile, !no_header);
         fmt::print("Loaded {} observations\n", data.size());
 
-        fmt::print("Running diagnostic tests...\n");
-
-        auto& model = *model_result;
         const std::size_t ljung_box_lags = std::min(static_cast<std::size_t>(10), data.size() / 5);
+        if (ljung_box_lags == 0) {
+            throw InputError(fmt::format(
+                "Too few observations for diagnostics: need at least 5, got {}", data.size()));
+        }
+
+        fmt::print("Running diagnostic tests...\n");
 
         ag::models::composite::ArimaGarchParameters params(model.getSpec());
         params.arima_params = model.getArimaParams();
@@ -94,16 +91,11 @@ int handleDiagnostics(const std::string& modelFile, const std::string& dataFile,
                 j["adf"]["critical_value_10pct"] = diagnostics.adf->critical_value_10pct;
             }
 
-            std::ofstream file(outputFile);
-            if (file) {
-                file << j.dump(2);
-                fmt::print("Diagnostics saved to {}\n", outputFile);
-            } else {
-                fmt::print("Warning: Failed to save diagnostics to {}\n", outputFile);
-            }
+            writeTextFile(outputFile, [&](std::ofstream& file) { file << j.dump(2); });
+            fmt::print("Diagnostics saved to {}\n", outputFile);
         }
 
-        return 0;
+        return kExitOk;
     });
 }
 
