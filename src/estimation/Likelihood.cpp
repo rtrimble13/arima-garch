@@ -41,7 +41,10 @@ double ArimaGarchLikelihood::computeNegativeLogLikelihood(
     double nll = 0.0;
 
     if (dist_ == InnovationDistribution::Normal) {
-        // Normal distribution: NLL = Σ 0.5 * (log(h_t) + ε_t² / h_t)
+        // Normal distribution: NLL = Σ 0.5 * (log(2π) + log(h_t) + ε_t² / h_t).
+        // The log(2π) term does not move the optimum, but it is part of the
+        // log-likelihood that is reported and enters AIC and BIC (#164).
+        const double half_log_2pi = 0.5 * std::log(2.0 * std::numbers::pi);
         for (std::size_t t = 0; t < residuals.size(); ++t) {
             double eps_t = residuals[t];
             double h_t = conditional_variances[t];
@@ -53,8 +56,7 @@ double ArimaGarchLikelihood::computeNegativeLogLikelihood(
                 throw std::runtime_error("Conditional variance must be positive and finite");
             }
 
-            // Accumulate: 0.5 * (log(h_t) + ε_t² / h_t)
-            nll += 0.5 * (std::log(h_t) + (eps_t * eps_t) / h_t);
+            nll += half_log_2pi + 0.5 * (std::log(h_t) + (eps_t * eps_t) / h_t);
         }
     } else {  // StudentT
         // Student-t distribution. The df-only constant terms factor out of
