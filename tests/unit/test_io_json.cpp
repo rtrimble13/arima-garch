@@ -3,9 +3,14 @@
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 
+#include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <optional>
+#include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "test_framework.hpp"
@@ -407,6 +412,101 @@ TEST(json_missing_field_handling) {
 
     auto result = JsonReader::arimaSpecFromJson(incomplete_json);
     REQUIRE(!result.has_value());  // Should fail due to missing fields
+}
+
+// ============================================================================
+// No wall-clock time in the model file by default (#165)
+// ============================================================================
+
+namespace {
+
+ArimaGarchModel timestampTestModel() {
+    ArimaGarchSpec spec(1, 0, 0, 1, 1);
+    ArimaGarchParameters params(spec);
+    params.arima_params.intercept = 0.01;
+    params.arima_params.ar_coef[0] = 0.2;
+    params.garch_params.omega = 0.02;
+    params.garch_params.alpha_coef[0] = 0.1;
+    params.garch_params.beta_coef[0] = 0.8;
+    ArimaGarchModel model(spec, params);
+    for (double y : {0.3, -0.1, 0.25, -0.4, 0.05}) {
+        model.update(y);
+    }
+    return model;
+}
+
+std::string readFileBytes(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+}  // namespace
+
+TEST(json_model_saved_twice_is_byte_identical) {
+    const auto dir = std::filesystem::temp_directory_path();
+    const auto first = dir / "ag_test_bytes_1.json";
+    const auto second = dir / "ag_test_bytes_2.json";
+    const auto model = timestampTestModel();
+
+    REQUIRE(JsonWriter::saveModel(first, model).has_value());
+    // Cross a one-second boundary, the resolution of the old timestamp.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    REQUIRE(JsonWriter::saveModel(second, model).has_value());
+
+    const auto a = readFileBytes(first);
+    const auto b = readFileBytes(second);
+    std::filesystem::remove(first);
+    std::filesystem::remove(second);
+    REQUIRE(!a.empty());
+    REQUIRE(a == b);
+}
+
+TEST(json_model_has_no_timestamp_by_default) {
+    const auto j = JsonWriter::toJson(timestampTestModel());
+    REQUIRE(j.contains("metadata"));
+    REQUIRE(!j.at("metadata").contains("timestamp"));
+    REQUIRE(j.at("metadata").contains("version"));
+    REQUIRE(!ag::io::ModelMetadata().timestamp.has_value());
+}
+
+TEST(json_model_timestamp_is_opt_in) {
+    ag::io::ModelMetadata metadata;
+    metadata.stampCurrentTime();
+    REQUIRE(metadata.timestamp.has_value());
+    const auto& ts = *metadata.timestamp;
+    // YYYY-MM-DDTHH:MM:SSZ
+    REQUIRE(ts.size() == 20);
+    REQUIRE(ts[4] == '-' && ts[7] == '-' && ts[10] == 'T' && ts[13] == ':' && ts[16] == ':');
+    REQUIRE(ts[19] == 'Z');
+    const auto j = JsonWriter::toJson(timestampTestModel(), metadata);
+    REQUIRE(j.at("metadata").at("timestamp").get<std::string>() == ts);
+}
+
+TEST(json_model_reader_accepts_files_with_and_without_timestamp) {
+    const auto path = std::filesystem::temp_directory_path() / "ag_test_v130_timestamp.json";
+    const auto model = timestampTestModel();
+
+    // A file as v1.3.0 wrote it carries a timestamp.
+    auto with_ts = JsonWriter::toJson(model);
+    with_ts["metadata"]["timestamp"] = "2026-06-17T12:00:00Z";
+    REQUIRE(JsonWriter::writeToFile(path, with_ts).has_value());
+    auto loaded = JsonReader::loadModel(path);
+    REQUIRE(loaded.has_value());
+    auto meta_with = JsonReader::metadataFromJson(with_ts.at("metadata"));
+    REQUIRE(meta_with.has_value());
+    REQUIRE(meta_with->timestamp == std::optional<std::string>("2026-06-17T12:00:00Z"));
+
+    const auto without_ts = JsonWriter::toJson(model);
+    REQUIRE(JsonWriter::writeToFile(path, without_ts).has_value());
+    auto loaded_without = JsonReader::loadModel(path);
+    REQUIRE(loaded_without.has_value());
+    auto meta_without = JsonReader::metadataFromJson(without_ts.at("metadata"));
+    REQUIRE(meta_without.has_value());
+    REQUIRE(!meta_without->timestamp.has_value());
+
+    std::filesystem::remove(path);
 }
 
 int main() {

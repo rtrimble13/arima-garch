@@ -75,11 +75,11 @@ inline void saveModelOrFail(const std::string& outputFile,
 
 int handleFit(const std::string& dataFile, const std::string& arimaOrder,
               const std::string& garchOrder, const std::string& outputFile, bool no_header,
-              bool use_student_t, double student_t_df, unsigned int seed);
+              bool use_student_t, double student_t_df, unsigned int seed, bool timestamp);
 
 int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int maxGarchP,
                  int maxGarchQ, const std::string& criterion, const std::string& outputFile,
-                 int topK, bool no_header, unsigned int seed);
+                 int topK, bool no_header, unsigned int seed, bool timestamp);
 
 int handleForecast(const std::string& modelFile, int horizon, const std::string& outputFile);
 

@@ -9,10 +9,10 @@ cd "$WORK" || exit 1
 
 expect_success "sim writes a series" sim -a 1,0,1 -g 1,1 -n 400 -s 11 -o data.csv
 
-# The model file's metadata carries a wall-clock timestamp until issue #165;
-# compare everything else.
+# The model file carries no wall-clock time (issue #165): two fits must give
+# the same bytes.
 same_model() {
-    diff <(grep -v '"timestamp"' "$1") <(grep -v '"timestamp"' "$2") >/dev/null
+    cmp -s "$1" "$2"
 }
 
 expect_success "fit, first run" fit -d data.csv -a 1,0,1 -g 1,1 -o fit1.json

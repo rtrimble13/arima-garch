@@ -13,7 +13,7 @@ namespace ag::cli {
 
 int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int maxGarchP,
                  int maxGarchQ, const std::string& criterion, const std::string& outputFile,
-                 int topK, bool no_header, unsigned int seed) {
+                 int topK, bool no_header, unsigned int seed, bool timestamp) {
     return executeWithErrorHandling([&]() {
         // An unknown criterion is refused, never silently replaced by BIC.
         ag::selection::SelectionCriterion crit = ag::selection::SelectionCriterion::BIC;
@@ -88,6 +88,9 @@ int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int 
         if (!outputFile.empty()) {
             ag::io::ModelMetadata metadata;
             metadata.seed = seed;
+            if (timestamp) {
+                metadata.stampCurrentTime();
+            }
             saveModelOrFail(outputFile, *result.model, metadata);
             fmt::print("Model saved to {}\n", outputFile);
         }

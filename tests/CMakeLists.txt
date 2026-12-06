@@ -306,7 +306,7 @@ target_link_libraries(test_placeholder PRIVATE arimagarch)
 # CLI tests: shell scripts that run the `ag` executable and check its exit
 # codes, output streams and files. They need bash, so they run on Unix only.
 if(UNIX)
-    foreach(cli_test test_cli_exit_codes test_cli_seed)
+    foreach(cli_test test_cli_exit_codes test_cli_seed test_cli_model_file)
         add_test(NAME ${cli_test}
             COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cli/${cli_test}.sh $<TARGET_FILE:ag>)
     endforeach()

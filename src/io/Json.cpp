@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <utility>
 
 namespace ag::io {
 
@@ -29,11 +30,15 @@ static std::string getCurrentTimestamp() {
 }
 
 // ModelMetadata implementation
-ModelMetadata::ModelMetadata()
-    : timestamp(getCurrentTimestamp()), version(ag::kVersion), model_type("ArimaGarch") {}
+ModelMetadata::ModelMetadata() : version(ag::kVersion), model_type("ArimaGarch") {}
 
-ModelMetadata::ModelMetadata(const std::string& ts, const std::string& ver, const std::string& type)
-    : timestamp(ts), version(ver), model_type(type) {}
+ModelMetadata::ModelMetadata(std::optional<std::string> ts, const std::string& ver,
+                             const std::string& type)
+    : timestamp(std::move(ts)), version(ver), model_type(type) {}
+
+void ModelMetadata::stampCurrentTime() {
+    timestamp = getCurrentTimestamp();
+}
 
 // JsonWriter implementations
 
@@ -80,9 +85,10 @@ nlohmann::json JsonWriter::toJson(const models::garch::GarchState& state) {
 }
 
 nlohmann::json JsonWriter::toJson(const ModelMetadata& metadata) {
-    nlohmann::json j{{"timestamp", metadata.timestamp},
-                     {"version", metadata.version},
-                     {"model_type", metadata.model_type}};
+    nlohmann::json j{{"version", metadata.version}, {"model_type", metadata.model_type}};
+    if (metadata.timestamp.has_value()) {
+        j["timestamp"] = *metadata.timestamp;
+    }
     if (metadata.seed.has_value()) {
         j["seed"] = *metadata.seed;
     }
@@ -332,7 +338,12 @@ JsonReader::garchStateFromJson(const nlohmann::json& json, const models::GarchSp
 
 expected<ModelMetadata, JsonError> JsonReader::metadataFromJson(const nlohmann::json& json) {
     try {
-        std::string timestamp = json.at("timestamp").get<std::string>();
+        // The timestamp is optional: files written by v1.3.0 and earlier carry
+        // one, files written since carry one only when asked to.
+        std::optional<std::string> timestamp;
+        if (json.contains("timestamp")) {
+            timestamp = json.at("timestamp").get<std::string>();
+        }
         std::string version = json.at("version").get<std::string>();
         std::string model_type = json.at("model_type").get<std::string>();
         ModelMetadata metadata(timestamp, version, model_type);
