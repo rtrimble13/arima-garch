@@ -454,6 +454,12 @@ Planned improvements for future versions:
 - Custom parameter specification for simulation
 - Batch processing of multiple files
 - Plotting and visualization output
-- Support for exogenous variables
+- Support for exogenous variables. *Where they could come from:* fafnir's
+  [economic indicators](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-indicators-master-roadmap.md)
+  (approved 2026-12-06) can write indicators lagged to t−1 on a series' own dates, as
+  known on each date, as plain CSV (`duk macro panel … --for-series DATES.csv --lag 1
+  --format csv`). The intent is that arima-garch reads that file and needs no knowledge
+  of fafnir. Nothing here changes until this item is taken up, and forecasting with
+  these regressors is this project's work, not fafnir's.
 - Parallel model selection
 - Progress bars for long-running operations
