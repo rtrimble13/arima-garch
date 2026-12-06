@@ -33,6 +33,10 @@ const CLI::Validator kFitSeed(
     },
     "SEED>0", "FitSeed");
 
+const std::string kTimestampHelp =
+    "Record the time the model file was written (metadata.timestamp). Off by default, so the "
+    "same fit always gives the same file.";
+
 const std::string kSeedHelp = "Seed of the optimizer's random restarts, a positive integer "
                               "(default: 42). Recorded in the model file.";
 
@@ -57,6 +61,7 @@ int main(int argc, char* argv[]) {
     bool fit_no_header = false;
     double fit_student_t_df = 0.0;
     unsigned int fit_seed = ag::estimation::kDefaultFitSeed;
+    bool fit_timestamp = false;
 
     fit->add_option("-d,--data", fit_data_file,
                     "Input data file (CSV format, auto-detects first numeric column)")
@@ -70,11 +75,13 @@ int main(int argc, char* argv[]) {
                     "Use Student-t distribution with specified degrees of freedom (default: 2.0)")
         ->check(CLI::PositiveNumber);
     fit->add_option("--seed", fit_seed, kSeedHelp)->check(kFitSeed);
+    fit->add_flag("--timestamp", fit_timestamp, kTimestampHelp);
     fit->callback([&]() {
         const bool use_student_t = fit->count("--t-dist") > 0;
         const double df = use_student_t ? fit_student_t_df : 2.0;
-        exit_code = ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order,
-                                       fit_output_file, fit_no_header, use_student_t, df, fit_seed);
+        exit_code =
+            ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order, fit_output_file,
+                               fit_no_header, use_student_t, df, fit_seed, fit_timestamp);
     });
 
     // ----- select -----
@@ -90,6 +97,7 @@ int main(int argc, char* argv[]) {
     int select_top_k = 0;
     bool select_no_header = false;
     unsigned int select_seed = ag::estimation::kDefaultFitSeed;
+    bool select_timestamp = false;
 
     select
         ->add_option("-d,--data", select_data_file,
@@ -108,11 +116,12 @@ int main(int argc, char* argv[]) {
     select->add_flag("--no-header", select_no_header,
                      "CSV file has no header row (default: expect header)");
     select->add_option("--seed", select_seed, kSeedHelp)->check(kFitSeed);
+    select->add_flag("--timestamp", select_timestamp, kTimestampHelp);
     select->callback([&]() {
-        exit_code =
-            ag::cli::handleSelect(select_data_file, select_max_p, select_max_d, select_max_q,
-                                  select_max_garch_p, select_max_garch_q, select_criterion,
-                                  select_output_file, select_top_k, select_no_header, select_seed);
+        exit_code = ag::cli::handleSelect(select_data_file, select_max_p, select_max_d,
+                                          select_max_q, select_max_garch_p, select_max_garch_q,
+                                          select_criterion, select_output_file, select_top_k,
+                                          select_no_header, select_seed, select_timestamp);
     });
 
     // ----- forecast -----

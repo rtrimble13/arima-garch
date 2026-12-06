@@ -71,6 +71,7 @@ ag fit -d <data_file> -a <arima_order> -g <garch_order> [-o <output_file>]
 - `-g, --garch` (required): GARCH order as `p,q` (e.g., `1,1`)
 - `-o, --output` (optional): Output model file in JSON format
 - `--t-dist FLOAT` (optional): Use Student-t distribution with specified degrees of freedom (e.g., `--t-dist 5.0`). If not specified, Gaussian innovations are used (default)
+- `--timestamp` (optional): Record the time the model file was written (`metadata.timestamp`). Off by default, so the same fit always writes the same bytes
 - `--seed N` (default: 42): Seed of the optimizer's random restarts, a positive integer. Fits are deterministic: the same data, orders, options and seed give the same parameters on every run, to the last bit. The seed is recorded in the model file (`metadata.seed`). `--seed 0` is refused (exit `2`): it used to mean "seed from the system's random device", which made fits irreproducible.
 - `--no-header` (optional): CSV file has no header row (default: expect header)
 
@@ -115,6 +116,7 @@ ag select -d <data_file> [--max-p <p>] [--max-d <d>] [--max-q <q>] \
 - `-c, --criterion` (default: BIC): Selection criterion (`BIC`, `AIC`, `AICc`, or `CV`). Any other value is refused (exit `2`)
 - `-o, --output` (optional): Output model file in JSON format
 - `--top-k` (optional): Display top K models in ranking table
+- `--timestamp` (optional): Record the time the model file was written, as for `fit`
 - `--seed N` (default: 42): Seed of the optimizer's random restarts, used for every candidate's fit and for the final fit of the selected model. As for `fit`, the result is deterministic, the seed is recorded in the model file, and `--seed 0` is refused (exit `2`)
 - `--no-header` (optional): CSV file has no header row (default: expect header)
 
@@ -304,7 +306,7 @@ Models are saved and loaded in JSON format containing:
 - Model specification (ARIMA and GARCH orders)
 - Parameter estimates
 - Model state (for sequential forecasting)
-- Metadata (timestamp, version, the fit's seed)
+- Metadata (version, the fit's seed, and the time it was written if `--timestamp` was given)
 
 Example model JSON structure:
 

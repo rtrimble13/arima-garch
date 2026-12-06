@@ -32,7 +32,9 @@ struct Success {};
  * @brief Metadata for a serialized model.
  */
 struct ModelMetadata {
-    std::string timestamp;   // ISO 8601 timestamp of when model was saved
+    // ISO 8601 UTC time the model was saved. Absent by default, so saving the
+    // same model twice gives the same bytes; set it with stampCurrentTime().
+    std::optional<std::string> timestamp;
     std::string version;     // Library version used to save the model
     std::string model_type;  // Type of model (e.g., "ArimaGarch")
     // Seed of the optimizer's restart generator in the fit that produced the
@@ -41,14 +43,22 @@ struct ModelMetadata {
     std::optional<unsigned int> seed;
 
     /**
-     * @brief Construct metadata with current timestamp and library version.
+     * @brief Construct metadata with the library version and no timestamp.
      */
     ModelMetadata();
 
     /**
      * @brief Construct metadata with specific values.
      */
-    ModelMetadata(const std::string& ts, const std::string& ver, const std::string& type);
+    ModelMetadata(std::optional<std::string> ts, const std::string& ver, const std::string& type);
+
+    /**
+     * @brief Set the timestamp to the current UTC time (YYYY-MM-DDTHH:MM:SSZ).
+     *
+     * The only place the model file reads the clock. Opt-in: a file with a
+     * timestamp differs every time it is saved.
+     */
+    void stampCurrentTime();
 };
 
 /**

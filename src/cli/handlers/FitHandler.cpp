@@ -12,7 +12,7 @@ namespace ag::cli {
 
 int handleFit(const std::string& dataFile, const std::string& arimaOrder,
               const std::string& garchOrder, const std::string& outputFile, bool no_header,
-              bool use_student_t, double student_t_df, unsigned int seed) {
+              bool use_student_t, double student_t_df, unsigned int seed, bool timestamp) {
     return executeWithErrorHandling([&]() {
         if (arimaOrder.empty() && garchOrder.empty()) {
             throw UsageError("Must specify at least --arima or --garch parameters");
@@ -65,6 +65,9 @@ int handleFit(const std::string& dataFile, const std::string& arimaOrder,
         if (!outputFile.empty()) {
             ag::io::ModelMetadata metadata;
             metadata.seed = seed;
+            if (timestamp) {
+                metadata.stampCurrentTime();
+            }
             saveModelOrFail(outputFile, *fit_result.value().model, metadata);
             fmt::print("Model saved to {}\n", outputFile);
         }

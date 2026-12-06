@@ -272,7 +272,7 @@ The JSON format includes:
 - Model specification (ARIMA and GARCH orders)
 - All fitted parameters (coefficients, intercepts)
 - Model state (histories for sequential forecasting)
-- Metadata (timestamp, version)
+- Metadata (version, the fit's seed; the save time only if asked for)
 
 This enables reproducible forecasts and easy model deployment. See `examples/example_json_io.cpp` for a complete demonstration.
 

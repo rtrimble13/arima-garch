@@ -178,10 +178,9 @@ The model JSON file has the following structure:
 ```json
 {
   "metadata": {
-    "timestamp": "2024-01-15T10:30:00Z",
-    "version": "0.1.0",
     "model_type": "ArimaGarch",
-    "seed": 42
+    "seed": 42,
+    "version": "0.1.0"
   },
   "spec": {
     "arima": {
@@ -229,9 +228,15 @@ The model JSON file has the following structure:
 
 Contains information about when and how the model was created.
 
-- **`timestamp`** (string): ISO 8601 timestamp of when the model was saved
+- **`timestamp`** (string, optional, off by default): ISO 8601 UTC time the model was
+  saved
   - Format: `YYYY-MM-DDTHH:MM:SSZ`
   - Example: `"2024-01-15T10:30:00Z"`
+  - Written only when asked for (`ag fit --timestamp`, `ag select --timestamp`, or
+    `ModelMetadata::stampCurrentTime()` in the library). Without it, saving the same
+    model twice gives the same bytes, so a model file can be compared, hashed or
+    committed. Files written by v1.3.0 and earlier always carry it; the reader accepts
+    files with or without it.
 
 - **`version`** (string): Library version used to create the model
   - Format: Semantic versioning (MAJOR.MINOR.PATCH)
@@ -400,7 +405,6 @@ While model JSON files are typically created by the CLI or library, you can also
 ```json
 {
   "metadata": {
-    "timestamp": "2024-01-15T12:00:00Z",
     "version": "0.1.0",
     "model_type": "ArimaGarch"
   },
