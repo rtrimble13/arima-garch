@@ -121,7 +121,11 @@ TEST(filter_from_a_stated_initial_state) {
     REQUIRE(result.has_value());
 
     const auto ref = referenceGarch11(y, 0.7, 0.3);
-    REQUIRE(sameBits(result->variances[0], kOmega + kAlpha * 0.3 + kBeta * 0.7));
+    // The first variance comes from the stated state, h_1 = ω + α·0.3 + β·0.7.
+    // Compared to rounding, not to the bit: a compiler may fuse a multiply and
+    // an add (an FMA) in the library and not in this expression, which moves
+    // the last bit (seen with the toolchain of ubuntu-26.04).
+    REQUIRE(relClose(result->variances[0], kOmega + kAlpha * 0.3 + kBeta * 0.7, 1e-15));
     for (std::size_t t = 0; t < y.size(); ++t) {
         REQUIRE(relClose(result->variances[t], ref.h[t], 1e-12));
     }
