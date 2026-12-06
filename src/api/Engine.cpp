@@ -3,9 +3,11 @@
 #include "ag/diagnostics/DiagnosticReport.hpp"
 #include "ag/estimation/FitDriver.hpp"
 #include "ag/estimation/InnovationSpec.hpp"
+#include "ag/estimation/Likelihood.hpp"
 #include "ag/selection/DistributionSelector.hpp"
 #include "ag/selection/InformationCriteria.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
@@ -233,6 +235,101 @@ expected<SelectionResult, EngineError> Engine::auto_select(
     } catch (const std::exception& e) {
         return unexpected<EngineError>(
             {"Auto-selection failed: " + std::string(e.what()), EngineErrorKind::EstimationFailed});
+    }
+}
+
+expected<FilterResult, EngineError> Engine::filter(const models::composite::ArimaGarchModel& model,
+                                                   const std::vector<double>& data,
+                                                   const FilterOptions& options) {
+    if (data.empty()) {
+        return unexpected<EngineError>(
+            {"Invalid data: no observations to filter", EngineErrorKind::InvalidInput});
+    }
+    if (auto error = findNonFinite(data)) {
+        return unexpected<EngineError>(*error);
+    }
+
+    const auto& spec = model.getSpec();
+    if (spec.garchSpec.isNull()) {
+        return unexpected<EngineError>(
+            {"Cannot filter a model without a GARCH component: an ARIMA-only model has no "
+             "conditional variance recursion",
+             EngineErrorKind::InvalidArgument});
+    }
+
+    const bool student_t = options.innovation.isStudentT();
+    if (student_t) {
+        auto error = validateStudentTDF(options.innovation.df);
+        if (!error.empty()) {
+            return unexpected<EngineError>({error, EngineErrorKind::InvalidArgument});
+        }
+    }
+    if (options.initial_variance.has_value() &&
+        !(std::isfinite(*options.initial_variance) && *options.initial_variance > 0.0)) {
+        return unexpected<EngineError>(
+            {"Invalid initial variance: must be positive and finite, got " +
+                 std::to_string(*options.initial_variance),
+             EngineErrorKind::InvalidArgument});
+    }
+    if (options.initial_squared_residual.has_value() &&
+        !(std::isfinite(*options.initial_squared_residual) &&
+          *options.initial_squared_residual >= 0.0)) {
+        return unexpected<EngineError>(
+            {"Invalid initial squared residual: must be non-negative and finite, got " +
+                 std::to_string(*options.initial_squared_residual),
+             EngineErrorKind::InvalidArgument});
+    }
+
+    try {
+        auto filtered = std::make_shared<models::composite::ArimaGarchModel>(model);
+
+        // State the initial conditions, if asked: replace the pre-sample
+        // variances and squared residuals the recursion starts from.
+        if (options.initial_variance.has_value() || options.initial_squared_residual.has_value()) {
+            const auto& saved = filtered->getGarchState();
+            std::vector<double> variance_history = saved.getVarianceHistory();
+            std::vector<double> squared_residual_history = saved.getSquaredResidualHistory();
+            double initial_variance = saved.getInitialVariance();
+            if (options.initial_variance.has_value()) {
+                std::fill(variance_history.begin(), variance_history.end(),
+                          *options.initial_variance);
+                initial_variance = *options.initial_variance;
+            }
+            if (options.initial_squared_residual.has_value()) {
+                std::fill(squared_residual_history.begin(), squared_residual_history.end(),
+                          *options.initial_squared_residual);
+            }
+            models::garch::GarchState state(spec.garchSpec.p, spec.garchSpec.q);
+            state.restore(variance_history, squared_residual_history, initial_variance);
+            filtered->restoreState(filtered->getArimaState(), state);
+        }
+
+        const estimation::NormalNllTerm normal_term;
+        const std::optional<estimation::StudentTNllTerm> student_t_term =
+            student_t ? std::optional<estimation::StudentTNllTerm>(options.innovation.df)
+                      : std::nullopt;
+
+        FilterResult result;
+        double nll = 0.0;
+        for (std::size_t i = 0; i < data.size(); ++i) {
+            const auto out = filtered->update(data[i]);
+            if (!out.has_innovation) {
+                continue;  // a d > 0 model's differencer is priming
+            }
+            const double nll_term =
+                student_t ? (*student_t_term)(out.eps_t, out.h_t) : normal_term(out.eps_t, out.h_t);
+            nll += nll_term;
+            result.observations.push_back(i);
+            result.residuals.push_back(out.eps_t);
+            result.variances.push_back(out.h_t);
+            result.standardized_residuals.push_back(out.eps_t / std::sqrt(out.h_t));
+            result.log_likelihoods.push_back(-nll_term);
+        }
+        result.log_likelihood = -nll;
+        result.model = filtered;
+        return result;
+    } catch (const std::exception& e) {
+        return unexpected<EngineError>({"Filter failed: " + std::string(e.what())});
     }
 }
 

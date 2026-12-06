@@ -206,6 +206,59 @@ int main(int argc, char* argv[]) {
                                                      simmodel_output_file, simmodel_compute_stats);
     });
 
+    // ----- filter (fixed parameters) -----
+    auto* filter =
+        app.add_subcommand("filter", "Apply new observations to a saved model at fixed parameters");
+    ag::cli::FilterRequest filter_request;
+    double filter_initial_variance = 0.0;
+    double filter_initial_sq_residual = 0.0;
+
+    filter->add_option("-m,--model", filter_request.model_file, "Input model file (JSON format)")
+        ->required();
+    filter
+        ->add_option("-d,--data", filter_request.data_file,
+                     "Observations to apply (CSV format, auto-detects first numeric column)")
+        ->required();
+    filter->add_option("-o,--output,--out", filter_request.output_model_file,
+                       "Write the updated model (state after the last observation) to this file");
+    filter->add_option("--out-series", filter_request.series_file,
+                       "Write one row per observation: residual, conditional variance, "
+                       "standardized residual, log-likelihood term (CSV)");
+    filter->add_option("--out-summary", filter_request.summary_file,
+                       "Write the log-likelihood and observation counts (JSON)");
+    auto* filter_normal = filter->add_flag("--normal", filter_request.use_normal,
+                                           "Evaluate the log-likelihood under Normal innovations");
+    auto* filter_t =
+        filter
+            ->add_option("--t-dist", filter_request.student_t_df,
+                         "Evaluate the log-likelihood under Student-t innovations with these "
+                         "degrees of freedom (> 2)")
+            ->check(CLI::PositiveNumber);
+    filter_normal->excludes(filter_t);
+    filter
+        ->add_option("--initial-variance", filter_initial_variance,
+                     "Start the recursion from this pre-sample conditional variance instead of "
+                     "the model's saved state")
+        ->check(CLI::PositiveNumber);
+    filter
+        ->add_option("--initial-sq-residual", filter_initial_sq_residual,
+                     "Start the recursion from this pre-sample squared residual instead of the "
+                     "model's saved state")
+        ->check(CLI::NonNegativeNumber);
+    filter->add_flag("--no-header", filter_request.no_header,
+                     "CSV file has no header row (default: expect header)");
+    filter->add_flag("--timestamp", filter_request.timestamp, kTimestampHelp);
+    filter->callback([&]() {
+        filter_request.use_student_t = filter->count("--t-dist") > 0;
+        if (filter->count("--initial-variance") > 0) {
+            filter_request.initial_variance = filter_initial_variance;
+        }
+        if (filter->count("--initial-sq-residual") > 0) {
+            filter_request.initial_squared_residual = filter_initial_sq_residual;
+        }
+        exit_code = ag::cli::handleFilter(filter_request);
+    });
+
     // ----- diagnostics -----
     auto* diagnostics = app.add_subcommand("diagnostics", "Run diagnostic tests on fitted model");
     std::string diag_model_file;

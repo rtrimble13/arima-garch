@@ -8,6 +8,7 @@
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -89,6 +90,24 @@ int handleSimulate(const std::string& arimaOrder, const std::string& garchOrder,
 
 int handleSimulateFromModel(const std::string& modelFile, int numPaths, int length,
                             unsigned int seed, const std::string& outputFile, bool computeStats);
+
+/// Arguments of `ag filter`.
+struct FilterRequest {
+    std::string model_file;
+    std::string data_file;
+    std::string output_model_file;  ///< -o: the updated model ("" = not written)
+    std::string series_file;        ///< --out-series ("" = not written)
+    std::string summary_file;       ///< --out-summary ("" = not written)
+    bool no_header = false;
+    bool use_normal = false;
+    bool use_student_t = false;
+    double student_t_df = 0.0;
+    std::optional<double> initial_variance;
+    std::optional<double> initial_squared_residual;
+    bool timestamp = false;
+};
+
+int handleFilter(const FilterRequest& request);
 
 int handleDiagnostics(const std::string& modelFile, const std::string& dataFile,
                       const std::string& outputFile, bool no_header);

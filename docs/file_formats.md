@@ -125,6 +125,37 @@ observation,return,volatility
 - `return`: Simulated return value
 - `volatility`: Simulated conditional volatility (standard deviation)
 
+#### Filtered Series Output
+
+`ag filter --out-series` writes one row per observation that produced an innovation:
+
+```csv
+observation,residual,variance,std_residual,loglik
+1,-0.30553139713002725,0.4549999999999996,-0.45294987868228864,-0.6277913994882289
+2,-0.4502813540680978,0.42425144911690005,-0.6913091357830788,-0.7291782142337064
+```
+
+**Columns:**
+- `observation`: 1-based row of the observation in the input data file (a fresh d > 0
+  model produces no row for the first d observations)
+- `residual`: εₜ, the innovation (on the differenced scale when d > 0)
+- `variance`: hₜ, the conditional variance
+- `std_residual`: εₜ / √hₜ
+- `loglik`: the observation's term of the log-likelihood; the terms sum to the reported
+  log-likelihood
+
+`ag filter --out-summary` writes:
+
+```json
+{
+  "df": null,
+  "distribution": "Normal",
+  "log_likelihood": -227.72579104708325,
+  "observations": 300,
+  "observations_filtered": 300
+}
+```
+
 #### Simulation Output (Multiple Paths)
 
 When using `ag simulate` with multiple paths:
@@ -346,9 +377,14 @@ GARCH model parameters:
 **Stationarity Constraint:**
 The sum α₁ + α₂ + ... + α_q + β₁ + β₂ + ... + βₚ must be < 1 for variance stationarity.
 
-#### `state` (object)
+#### `state` (object, optional)
 
 Contains the model's internal state for sequential forecasting. This allows the model to continue from where it left off when processing additional data.
+
+A file without `state` loads with a fresh state: pre-sample observations and residuals
+0, pre-sample conditional variances equal to the unconditional variance, pre-sample
+squared residuals 0. A file written by hand to filter at given parameters needs only
+`spec` and `parameters` (see `ag filter` in [cli.md](cli.md)).
 
 ##### `state.arima` (object)
 

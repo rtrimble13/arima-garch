@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ag/diagnostics/DiagnosticReport.hpp"
+#include "ag/estimation/InnovationSpec.hpp"
 #include "ag/estimation/Optimizer.hpp"
 #include "ag/forecasting/Forecaster.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
@@ -11,6 +12,7 @@
 #include "ag/util/Expected.hpp"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace ag::api {
@@ -49,6 +51,38 @@ struct FitResult {
 
     FitResult(std::shared_ptr<models::composite::ArimaGarchModel> m, const report::FitSummary& s)
         : model(std::move(m)), summary(s) {}
+};
+
+/**
+ * @brief Options for Engine::filter.
+ */
+struct FilterOptions {
+    /// Innovation distribution for the log-likelihood. A model file does not
+    /// record it, so the caller states it.
+    estimation::InnovationSpec innovation = estimation::InnovationSpec::normal();
+    /// If set, every pre-sample conditional variance h_{t-j} (and the state's
+    /// initial variance) is replaced by this value before the first
+    /// observation. Otherwise the model's saved state is used.
+    std::optional<double> initial_variance;
+    /// If set, every pre-sample squared residual ε²_{t-i} is replaced by this
+    /// value before the first observation. Otherwise the saved state is used.
+    std::optional<double> initial_squared_residual;
+};
+
+/**
+ * @brief Result of Engine::filter: one entry per observation that produced an
+ *        innovation (a d > 0 model whose differencer is still priming produces
+ *        none for its first d observations).
+ */
+struct FilterResult {
+    std::vector<std::size_t> observations;       ///< 0-based index into the data
+    std::vector<double> residuals;               ///< ε_t (differenced scale)
+    std::vector<double> variances;               ///< h_t
+    std::vector<double> standardized_residuals;  ///< ε_t / sqrt(h_t)
+    std::vector<double> log_likelihoods;         ///< Each observation's term
+    double log_likelihood = 0.0;                 ///< Sum of the terms, in order
+    /// The model after the last observation: same parameters, state advanced.
+    std::shared_ptr<models::composite::ArimaGarchModel> model;
 };
 
 /**
@@ -179,6 +213,27 @@ public:
      * @return ForecastResult on success, EngineError on failure
      * @throws None - all errors returned via expected
      */
+    /**
+     * @brief Apply observations to a model at its fixed parameters.
+     *
+     * No estimation: each observation is passed through the model's
+     * recursion (ArimaGarchModel::update), starting from the model's state,
+     * or from the initial state stated in @p options. The log-likelihood of
+     * the observations is evaluated under the definition in
+     * estimation/Likelihood.hpp, so filtering a series from a fresh model
+     * gives the likelihood a fit evaluates at those parameters.
+     *
+     * @param model Model whose parameters and state are used (not modified)
+     * @param data Observations (levels; differenced inside the model if d > 0)
+     * @param options Innovation distribution and optional initial state
+     * @return FilterResult, or EngineError: InvalidInput for empty or
+     *         non-finite data; InvalidArgument for a model without a GARCH
+     *         component, df <= 2, or an invalid initial state
+     */
+    [[nodiscard]] expected<FilterResult, EngineError>
+    filter(const models::composite::ArimaGarchModel& model, const std::vector<double>& data,
+           const FilterOptions& options = {});
+
     [[nodiscard]] expected<forecasting::ForecastResult, EngineError>
     forecast(const models::composite::ArimaGarchModel& model, int horizon);
 

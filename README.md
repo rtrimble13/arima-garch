@@ -183,6 +183,9 @@ Run the CLI tool:
 # Simulate multiple paths from a fitted model
 ./build/ninja-release/src/ag simulate --model model.json --paths 10 --length 1000 --seed 42 --out sim_returns.csv --stats
 
+# Apply new observations to a saved model at its fixed parameters
+./build/ninja-release/src/ag filter --model model.json --data new_returns.csv --normal --out-series filtered.csv --out updated_model.json
+
 # Run diagnostics on a fitted model
 ./build/ninja-release/src/ag diagnostics --model model.json --data examples/returns.csv --out diagnostics.json
 ```
