@@ -2,8 +2,8 @@
 
 What is planned for arima-garch, in which milestone, and why. Decisions are in
 [adr/](adr/README.md); this file says what follows from them and in what order.
-Each item below becomes a GitHub issue when the owner approves the plan, then a pull
-request.
+Each item below is a GitHub issue, filed at the forecast platform's gate G1
+(2026-12-06) with its number in its heading, then a pull request.
 
 ## Contents
 
@@ -58,16 +58,16 @@ agreeing). Then the other four in any order.
 
 | # | Issue | G2 | Priority | Release Drafter labels |
 |---|---|---|---|---|
-| [1](#1-ag-exits-non-zero-on-failure-and-reports-errors-on-stderr) | `ag` exits non-zero on failure, and reports errors on stderr | **yes** | P0 | `fix`, `minor` |
-| [2](#2-fits-are-deterministic-a-fixed-default-seed---seed-and-the-seed-in-the-model-file) | Fits are deterministic: a fixed default seed, `--seed`, and the seed in the model file | **yes** | P0 | `fix`, `minor` |
-| [3](#3-the-normal-log-likelihood-includes-its-constant-term) | The Normal log-likelihood includes its −½·log 2π term | **yes** | P0 | `fix`, `minor` |
-| [4](#4-the-model-file-carries-no-wall-clock-time-by-default) | The model file carries no wall-clock time by default | **yes** | P0 | `fix`, `minor` |
-| [5](#5-every-number-written-to-a-file-is-written-at-full-precision) | Every number written to a file is written at full precision | **yes** | P0 | `fix` |
-| [6](#6-ag-filter-new-observations-at-fixed-parameters-from-a-saved-model) | `ag filter`: new observations at fixed parameters, from a saved model | **yes** | P0 | `feature` |
-| [7](#7-ag-fit---no-diagnostics) | `ag fit --no-diagnostics` | no | P1 | `feature` |
-| [8](#8-the-model-file-stores-the-innovation-distribution-and-its-degrees-of-freedom) | The model file stores the innovation distribution and its degrees of freedom | no | P1 | `fix`, `minor` |
-| [9](#9-investigate-ljungbox-after-a-garch-fit-runs-on-unstandardised-residuals) | Investigate: Ljung–Box after a GARCH fit runs on unstandardised residuals | no | P1 | `fix` |
-| [10](#10-stale-and-misleading-text-about-stationarity-and-the-student-t-default) | Stale and misleading text about stationarity and the Student-t default | no | P3 | `fix` |
+| [1](#1-ag-exits-non-zero-on-failure-and-reports-errors-on-stderr-162) | `ag` exits non-zero on failure, and reports errors on stderr | **yes** | P0 | `fix`, `minor` |
+| [2](#2-fits-are-deterministic-a-fixed-default-seed---seed-and-the-seed-in-the-model-file-163) | Fits are deterministic: a fixed default seed, `--seed`, and the seed in the model file | **yes** | P0 | `fix`, `minor` |
+| [3](#3-the-normal-log-likelihood-includes-its-constant-term-164) | The Normal log-likelihood includes its −½·log 2π term | **yes** | P0 | `fix`, `minor` |
+| [4](#4-the-model-file-carries-no-wall-clock-time-by-default-165) | The model file carries no wall-clock time by default | **yes** | P0 | `fix`, `minor` |
+| [5](#5-every-number-written-to-a-file-is-written-at-full-precision-166) | Every number written to a file is written at full precision | **yes** | P0 | `fix` |
+| [6](#6-ag-filter-new-observations-at-fixed-parameters-from-a-saved-model-167) | `ag filter`: new observations at fixed parameters, from a saved model | **yes** | P0 | `feature` |
+| [7](#7-ag-fit---no-diagnostics-168) | `ag fit --no-diagnostics` | no | P1 | `feature` |
+| [8](#8-the-model-file-stores-the-innovation-distribution-and-its-degrees-of-freedom-169) | The model file stores the innovation distribution and its degrees of freedom | no | P1 | `fix`, `minor` |
+| [9](#9-investigate-ljungbox-after-a-garch-fit-runs-on-unstandardised-residuals-170) | Investigate: Ljung–Box after a GARCH fit runs on unstandardised residuals | no | P1 | `fix` |
+| [10](#10-stale-and-misleading-text-about-stationarity-and-the-student-t-default-171) | Stale and misleading text about stationarity and the Student-t default | no | P3 | `fix` |
 
 ## The issues
 
@@ -75,7 +75,7 @@ Every citation is `file:line` at `493d6c9` (v1.3.0), checked when this roadmap w
 written. Each issue carries the labels `op-forecasts` and `milestone:VM-A0`, plus the
 Release Drafter labels in the table above.
 
-### 1. `ag` exits non-zero on failure, and reports errors on stderr
+### 1. `ag` exits non-zero on failure, and reports errors on stderr (#162)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `fix`, `minor`
 - **Priority:** P0. **Required for G2.**
@@ -110,7 +110,7 @@ Release Drafter labels in the table above.
   - [ ] A CLI test (run through `ctest`) checks the exit code and the stream for at
     least one failure of each kind, and that a successful command exits 0.
 
-### 2. Fits are deterministic: a fixed default seed, `--seed`, and the seed in the model file
+### 2. Fits are deterministic: a fixed default seed, `--seed`, and the seed in the model file (#163)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `fix`, `minor`
 - **Priority:** P0. **Required for G2.**
@@ -134,7 +134,7 @@ Release Drafter labels in the table above.
     with issue 4 in place, a byte-identical model file.
   - [ ] A test shows that a different seed is accepted and recorded.
 
-### 3. The Normal log-likelihood includes its constant term
+### 3. The Normal log-likelihood includes its constant term (#164)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `fix`, `minor`
 - **Priority:** P0. **Required for G2.**
@@ -167,7 +167,7 @@ Release Drafter labels in the table above.
     `ag select`'s choice can move between candidates with different d, since the
     omitted term scales with the number of residuals.
 
-### 4. The model file carries no wall-clock time by default
+### 4. The model file carries no wall-clock time by default (#165)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `fix`, `minor`
 - **Priority:** P0. **Required for G2.**
@@ -185,7 +185,7 @@ Release Drafter labels in the table above.
   - [ ] `docs/file_formats.md` says the field is optional and off by default.
   - [ ] A test saves the same model twice and requires byte-identical files.
 
-### 5. Every number written to a file is written at full precision
+### 5. Every number written to a file is written at full precision (#166)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `fix`
 - **Priority:** P0. **Required for G2.**
@@ -211,7 +211,7 @@ Release Drafter labels in the table above.
   - [ ] A test writes forecasts, reads them back, and requires bit-identical doubles.
   - [ ] A test confirms the model file's JSON round-trips every double exactly.
 
-### 6. `ag filter`: new observations at fixed parameters, from a saved model
+### 6. `ag filter`: new observations at fixed parameters, from a saved model (#167)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `feature`
 - **Priority:** P0. **Required for G2.**
@@ -249,7 +249,7 @@ Release Drafter labels in the table above.
     identical variances and log-likelihood. For GARCH(1,1), the filtered variances
     match the recursion computed independently in the test to 1e-12 relative.
 
-### 7. `ag fit --no-diagnostics`
+### 7. `ag fit --no-diagnostics` (#168)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `feature`
 - **Priority:** P1. Not required for G2.
@@ -270,7 +270,7 @@ Release Drafter labels in the table above.
   - [ ] The fitted parameters are identical with and without the flag (a test).
   - [ ] `docs/cli.md` documents the flag and the cost it avoids.
 
-### 8. The model file stores the innovation distribution and its degrees of freedom
+### 8. The model file stores the innovation distribution and its degrees of freedom (#169)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `fix`, `minor`
 - **Priority:** P1. Not required for G2 (`ag filter` takes the distribution as a
@@ -296,7 +296,7 @@ Release Drafter labels in the table above.
   - [ ] A test saves a Student-t model, reloads it, and checks that a simulation
     uses Student-t innovations.
 
-### 9. Investigate: Ljung–Box after a GARCH fit runs on unstandardised residuals
+### 9. Investigate: Ljung–Box after a GARCH fit runs on unstandardised residuals (#170)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `fix`
 - **Priority:** P1. Not required for G2: norn does not use `ag`'s diagnostics.
@@ -324,7 +324,7 @@ Release Drafter labels in the table above.
     residuals it would.
   - [ ] The report and `docs/file_formats.md` say which residuals each test uses.
 
-### 10. Stale and misleading text about stationarity and the Student-t default
+### 10. Stale and misleading text about stationarity and the Student-t default (#171)
 
 - **Labels:** `op-forecasts`, `milestone:VM-A0`, `fix`
 - **Priority:** P3. Not required for G2.
