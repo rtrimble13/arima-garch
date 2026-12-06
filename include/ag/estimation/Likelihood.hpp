@@ -25,14 +25,37 @@ namespace ag::estimation {
  * 1. ARIMA model: Computes residuals (innovations) ε_t from the conditional mean
  * 2. GARCH model: Computes conditional variances h_t from the residuals
  *
- * For Normal innovations, the negative log-likelihood is:
- *   NLL = Σ 0.5 * (log(h_t) + ε_t² / h_t)
+ * The value is the complete log-likelihood: no constant is omitted, so another
+ * tool can compute the same number (docs/model_selection.md, "The
+ * log-likelihood").
  *
- * For Student-t innovations with df degrees of freedom, the negative log-likelihood is:
- *   NLL = Σ -log(Γ((df+1)/2)) + log(Γ(df/2)) + 0.5*log(π*(df-2)*h_t)
+ * Which observations enter the sum. Given n observations y_1..y_n and an
+ * ARIMA(p,d,q) mean, the series is differenced d times, leaving m = n - d
+ * values w_1..w_m (w = y when d = 0). Every one of the m values enters the
+ * sum: there is no burn-in and no conditioning on initial observations.
+ *
+ * Residuals. ε_t = w_t - μ_t with
+ *   μ_t = c + Σ_{i=1..p} φ_i w_{t-i} + Σ_{j=1..q} θ_j ε_{t-j},
+ * where pre-sample values w_{t-i} and ε_{t-j} (t-i < 1, t-j < 1) are 0.
+ *
+ * Conditional variances. With a GARCH(p,q) component,
+ *   h_t = ω + Σ_{i=1..q} α_i ε²_{t-i} + Σ_{j=1..p} β_j h_{t-j},
+ * started from h_0 = ω / (1 - Σα - Σβ), the unconditional variance, for every
+ * pre-sample h_{t-j}, and from ε²_{t-i} = 0 for every pre-sample squared
+ * residual. When the unconditional variance does not exist (Σα + Σβ ≥ 1 -
+ * 1e-10), h_0 is the sample variance of the residuals, Σ(ε_t - ε̄)² / (m - 1).
+ * Each h_t is floored at 1e-10. Without a GARCH component (GARCH(0,0)), h_t is
+ * the constant Σ ε_t² / m.
+ *
+ * For Normal innovations, the negative log-likelihood is:
+ *   NLL = Σ_{t=1..m} 0.5 * (log(2π) + log(h_t) + ε_t² / h_t)
+ *
+ * For Student-t innovations with df > 2 degrees of freedom, scaled to unit
+ * variance, the negative log-likelihood is:
+ *   NLL = Σ_{t=1..m} -log(Γ((df+1)/2)) + log(Γ(df/2)) + 0.5*log(π*(df-2)*h_t)
  *            + 0.5*(df+1)*log(1 + ε_t²/((df-2)*h_t))
  *
- * Constants that don't affect optimization may be omitted.
+ * The log-likelihood is -NLL.
  */
 class ArimaGarchLikelihood {
 public:
@@ -51,8 +74,9 @@ public:
      * 1. Computes ARIMA residuals from the time series data
      * 2. Computes GARCH conditional variances from the residuals
      * 3. Evaluates the NLL based on the distribution type:
-     *    - Normal: Σ 0.5 * (log(h_t) + ε_t² / h_t)
+     *    - Normal: Σ 0.5 * (log(2π) + log(h_t) + ε_t² / h_t)
      *    - Student-t: Uses Student-t log-likelihood with specified df
+     *    (the full definition is in the class documentation above)
      *
      * The computation is deterministic and efficient, suitable for use in
      * iterative optimization algorithms.

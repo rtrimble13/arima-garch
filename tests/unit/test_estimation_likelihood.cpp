@@ -1,7 +1,9 @@
 #include "ag/estimation/Likelihood.hpp"
+#include "ag/estimation/Optimizer.hpp"
 
 #include <cmath>
 #include <random>
+#include <vector>
 
 #include "test_framework.hpp"
 
@@ -506,6 +508,196 @@ TEST(likelihood_studentt_df_sensitivity) {
     // Verify that different df values give different results
     REQUIRE(nll_studentt_low != nll_studentt_med);
     REQUIRE(nll_studentt_med != nll_studentt_high);
+}
+
+// ============================================================================
+// The documented definition (#164): the complete Normal log-likelihood,
+// including -0.5*log(2*pi) per observation, checked against values computed
+// independently from the formula in Likelihood.hpp and docs/model_selection.md.
+// ============================================================================
+
+namespace {
+
+const std::vector<double> kDefinitionData = {0.5, -0.3, 0.2, -0.1, 0.4, -0.6, 0.1, 0.3, -0.2, 0.5};
+
+// GARCH(1,1) recursion as documented: h_0 the unconditional variance (or the
+// sample variance when it does not exist), pre-sample squared residual 0.
+std::vector<double> referenceGarch11(const std::vector<double>& eps, double omega, double alpha,
+                                     double beta) {
+    double h_prev = omega / (1.0 - alpha - beta);
+    if (!(alpha + beta < 1.0 - 1e-10)) {
+        double mean = 0.0;
+        for (double e : eps) {
+            mean += e;
+        }
+        mean /= static_cast<double>(eps.size());
+        double ss = 0.0;
+        for (double e : eps) {
+            ss += (e - mean) * (e - mean);
+        }
+        h_prev = ss / static_cast<double>(eps.size() - 1);
+    }
+    double eps2_prev = 0.0;
+    std::vector<double> h;
+    for (double e : eps) {
+        const double h_t = omega + alpha * eps2_prev + beta * h_prev;
+        h.push_back(h_t);
+        h_prev = h_t;
+        eps2_prev = e * e;
+    }
+    return h;
+}
+
+double referenceNormalNll(const std::vector<double>& eps, const std::vector<double>& h) {
+    const double log_2pi = std::log(2.0 * 3.14159265358979323846);
+    double nll = 0.0;
+    for (std::size_t t = 0; t < eps.size(); ++t) {
+        nll += 0.5 * (log_2pi + std::log(h[t]) + eps[t] * eps[t] / h[t]);
+    }
+    return nll;
+}
+
+bool relativelyEqual(double a, double b, double rel) {
+    return std::abs(a - b) <= rel * std::abs(b);
+}
+
+}  // namespace
+
+TEST(likelihood_normal_includes_log_2pi_garch11) {
+    ArimaGarchSpec spec(0, 0, 0, 1, 1);
+    ArimaGarchLikelihood likelihood(spec);
+    ArimaParameters arima_params(0, 0);
+    arima_params.intercept = 0.0;
+    GarchParameters garch_params(1, 1);
+    garch_params.omega = 0.05;
+    garch_params.alpha_coef[0] = 0.1;
+    garch_params.beta_coef[0] = 0.8;
+
+    const double nll = likelihood.computeNegativeLogLikelihood(
+        kDefinitionData.data(), kDefinitionData.size(), arima_params, garch_params);
+
+    const auto h = referenceGarch11(kDefinitionData, 0.05, 0.1, 0.8);
+    REQUIRE(relativelyEqual(nll, referenceNormalNll(kDefinitionData, h), 1e-12));
+    // The same value computed by hand outside this code base (Python, from the
+    // documented formula).
+    REQUIRE(relativelyEqual(nll, 6.02078856084431, 1e-12));
+}
+
+TEST(likelihood_normal_sums_over_differenced_observations) {
+    // ARIMA(1,1,0)-GARCH(1,1): the 10 observations are differenced once, and
+    // the 9 differences, not the 10 levels, enter the sum.
+    ArimaGarchSpec spec(1, 1, 0, 1, 1);
+    ArimaGarchLikelihood likelihood(spec);
+    ArimaParameters arima_params(1, 0);
+    arima_params.intercept = 0.01;
+    arima_params.ar_coef[0] = 0.3;
+    GarchParameters garch_params(1, 1);
+    garch_params.omega = 0.05;
+    garch_params.alpha_coef[0] = 0.1;
+    garch_params.beta_coef[0] = 0.8;
+
+    const double nll = likelihood.computeNegativeLogLikelihood(
+        kDefinitionData.data(), kDefinitionData.size(), arima_params, garch_params);
+
+    std::vector<double> eps;
+    double w_prev = 0.0;  // pre-sample value of the differenced series
+    for (std::size_t i = 1; i < kDefinitionData.size(); ++i) {
+        const double w = kDefinitionData[i] - kDefinitionData[i - 1];
+        eps.push_back(w - (0.01 + 0.3 * w_prev));
+        w_prev = w;
+    }
+    REQUIRE(eps.size() == 9);
+    const auto h = referenceGarch11(eps, 0.05, 0.1, 0.8);
+    REQUIRE(relativelyEqual(nll, referenceNormalNll(eps, h), 1e-12));
+    REQUIRE(relativelyEqual(nll, 10.388929670093328, 1e-12));
+}
+
+TEST(likelihood_normal_without_garch_uses_mean_squared_residual) {
+    ArimaGarchSpec spec(0, 0, 0, 0, 0);
+    ArimaGarchLikelihood likelihood(spec);
+    ArimaParameters arima_params(0, 0);
+    arima_params.intercept = 0.05;
+    GarchParameters garch_params(0, 0);
+
+    const double nll = likelihood.computeNegativeLogLikelihood(
+        kDefinitionData.data(), kDefinitionData.size(), arima_params, garch_params);
+
+    std::vector<double> eps;
+    double ss = 0.0;
+    for (double x : kDefinitionData) {
+        eps.push_back(x - 0.05);
+        ss += (x - 0.05) * (x - 0.05);
+    }
+    const std::vector<double> h(eps.size(), ss / static_cast<double>(eps.size()));
+    REQUIRE(relativelyEqual(nll, referenceNormalNll(eps, h), 1e-12));
+    REQUIRE(relativelyEqual(nll, 3.7721375166598525, 1e-12));
+}
+
+TEST(likelihood_normal_nonstationary_starts_from_sample_variance) {
+    // alpha + beta >= 1: the unconditional variance does not exist, and the
+    // recursion starts from the sample variance of the residuals.
+    ArimaGarchSpec spec(0, 0, 0, 1, 1);
+    ArimaGarchLikelihood likelihood(spec);
+    ArimaParameters arima_params(0, 0);
+    arima_params.intercept = 0.0;
+    GarchParameters garch_params(1, 1);
+    garch_params.omega = 0.05;
+    garch_params.alpha_coef[0] = 0.2;
+    garch_params.beta_coef[0] = 0.8;
+
+    const double nll = likelihood.computeNegativeLogLikelihood(
+        kDefinitionData.data(), kDefinitionData.size(), arima_params, garch_params);
+
+    const auto h = referenceGarch11(kDefinitionData, 0.05, 0.2, 0.8);
+    REQUIRE(relativelyEqual(nll, referenceNormalNll(kDefinitionData, h), 1e-12));
+}
+
+TEST(likelihood_constant_does_not_move_the_optimum) {
+    // The log(2*pi) term adds the same amount at every parameter value, so
+    // minimizing the complete NLL and the NLL without it reaches the same
+    // estimates on a fixed series.
+    std::mt19937 gen(7);
+    std::uniform_real_distribution<double> u(-1.0, 1.0);
+    std::vector<double> data(300);
+    double h = 0.2;
+    double e_prev = 0.0;
+    for (auto& x : data) {
+        h = 0.02 + 0.1 * e_prev * e_prev + 0.8 * h;
+        x = std::sqrt(3.0 * h) * u(gen);
+        e_prev = x;
+    }
+
+    ArimaGarchSpec spec(0, 0, 0, 1, 1);
+    ArimaGarchLikelihood likelihood(spec);
+    const double constant =
+        static_cast<double>(data.size()) * 0.5 * std::log(2.0 * 3.14159265358979323846);
+
+    auto objective = [&](const std::vector<double>& x, bool with_constant) {
+        ArimaParameters arima_params(0, 0);
+        GarchParameters garch_params(1, 1);
+        garch_params.omega = x[0];
+        garch_params.alpha_coef[0] = x[1];
+        garch_params.beta_coef[0] = x[2];
+        if (!(x[0] > 0.0 && x[1] >= 0.0 && x[2] >= 0.0 && x[1] + x[2] < 1.0)) {
+            return 1e10;
+        }
+        const double nll = likelihood.computeNegativeLogLikelihood(data.data(), data.size(),
+                                                                   arima_params, garch_params);
+        return with_constant ? nll : nll - constant;
+    };
+
+    ag::estimation::NelderMeadOptimizer optimizer(1e-10, 1e-10, 5000);
+    const std::vector<double> start = {0.05, 0.05, 0.5};
+    auto complete =
+        optimizer.minimize([&](const std::vector<double>& x) { return objective(x, true); }, start);
+    auto kernel = optimizer.minimize(
+        [&](const std::vector<double>& x) { return objective(x, false); }, start);
+    REQUIRE(complete.converged);
+    REQUIRE(kernel.converged);
+    for (std::size_t i = 0; i < start.size(); ++i) {
+        REQUIRE(relativelyEqual(complete.parameters[i], kernel.parameters[i], 1e-9));
+    }
+    REQUIRE(relativelyEqual(complete.objective_value, kernel.objective_value + constant, 1e-12));
 }
 
 int main() {

@@ -550,6 +550,46 @@ TEST(engine_fit_ma_001_no_garch) {
     REQUIRE(no_crash);
 }
 
+// The reported Normal log-likelihood is the complete one (#164): it equals the
+// documented likelihood at the fitted parameters, log(2*pi) term included,
+// and AIC and BIC are computed from it.
+TEST(engine_fit_reports_complete_normal_log_likelihood) {
+    ArimaGarchSpec spec(0, 0, 0, 1, 1);
+    ArimaGarchParameters true_params(spec);
+    true_params.garch_params.omega = 0.02;
+    true_params.garch_params.alpha_coef[0] = 0.1;
+    true_params.garch_params.beta_coef[0] = 0.85;
+    ArimaGarchSimulator simulator(spec, true_params);
+    const auto data = simulator.simulate(300, 5).returns;
+
+    Engine engine;
+    auto fit_result = engine.fit(data, spec, false);
+    REQUIRE(fit_result.has_value());
+    const auto& summary = fit_result.value().summary;
+
+    // Recompute the NLL at the fitted parameters independently of the library.
+    const auto& g = summary.parameters.garch_params;
+    const double alpha = g.alpha_coef[0];
+    const double beta = g.beta_coef[0];
+    double h_prev = g.omega / (1.0 - alpha - beta);
+    double eps2_prev = 0.0;
+    double nll = 0.0;
+    const double mean = summary.parameters.arima_params.intercept;
+    for (double y : data) {
+        const double eps = y - mean;
+        const double h = g.omega + alpha * eps2_prev + beta * h_prev;
+        nll += 0.5 * (std::log(2.0 * 3.14159265358979323846) + std::log(h) + eps * eps / h);
+        h_prev = h;
+        eps2_prev = eps * eps;
+    }
+    REQUIRE(std::abs(summary.neg_log_likelihood - nll) <= 1e-10 * std::abs(nll));
+
+    const double k = static_cast<double>(spec.totalParamCount());
+    REQUIRE(std::abs(summary.aic - (2.0 * nll + 2.0 * k)) <= 1e-9 * std::abs(summary.aic));
+    REQUIRE(std::abs(summary.bic - (2.0 * nll + k * std::log(300.0))) <=
+            1e-9 * std::abs(summary.bic));
+}
+
 int main() {
     report_test_results("Engine API Tests");
     return get_test_result();

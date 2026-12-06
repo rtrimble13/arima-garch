@@ -11,6 +11,58 @@ Automatic model selection helps you find the optimal ARIMA-GARCH specification f
 - **Robust fitting**: Automatically handles models that fail to converge
 - **Comprehensive reporting**: Detailed summaries of selection results
 
+## The log-likelihood
+
+Every criterion below except CV is computed from the maximized log-likelihood, which
+`ag fit` and `ag select` also report. It is the complete log-likelihood, with no
+constant omitted, so another tool can compute the same number from the same data and
+parameters. The definition (also in `include/ag/estimation/Likelihood.hpp`):
+
+**Observations.** Given n observations y₁…yₙ and an ARIMA(p,d,q) mean, the series is
+differenced d times, leaving m = n − d values w₁…w_m (w = y when d = 0). All m values
+enter the sum: there is no burn-in, and nothing is conditioned out.
+
+**Residuals.** εₜ = wₜ − μₜ, with μₜ = c + Σᵢ φᵢ wₜ₋ᵢ + Σⱼ θⱼ εₜ₋ⱼ. Pre-sample values of w
+and ε are 0.
+
+**Conditional variances.** With a GARCH(p,q) component (q ARCH terms α, p GARCH terms β),
+
+hₜ = ω + Σᵢ₌₁..q αᵢ ε²ₜ₋ᵢ + Σⱼ₌₁..p βⱼ hₜ₋ⱼ
+
+The recursion starts from:
+
+- every pre-sample variance equal to **h₀ = ω / (1 − Σα − Σβ)**, the unconditional
+  variance; when that does not exist (Σα + Σβ ≥ 1 − 10⁻¹⁰), h₀ is the **sample variance
+  of the residuals**, Σ(εₜ − ε̄)² / (m − 1);
+- every pre-sample squared residual equal to **0** (ε²₀ = 0, …).
+
+Each hₜ is floored at 10⁻¹⁰. Without a GARCH component, hₜ is the constant Σ εₜ² / m.
+
+This initialization is not `arch`'s: `arch` starts the recursion from a backcast of the
+squared residuals. The two give different likelihoods at the same parameters, and so
+slightly different estimates, most visibly when α + β is close to 1.
+
+**Normal innovations.**
+
+log L = −Σₜ₌₁..m ½ · ( log 2π + log hₜ + εₜ² / hₜ )
+
+**Student-t innovations** with ν > 2 degrees of freedom, scaled to unit variance (ν is
+fixed by `--t-dist`, not estimated):
+
+log L = Σₜ₌₁..m [ log Γ((ν+1)/2) − log Γ(ν/2) − ½ log(π (ν−2) hₜ)
+                  − ((ν+1)/2) · log(1 + εₜ² / ((ν−2) hₜ)) ]
+
+**In the criteria**, k is the number of estimated parameters (the intercept unless the
+ARIMA part is (0,0,0), the AR and MA coefficients, ω, the α and the β; ν is not
+counted because it is not estimated), and n in BIC and AICc is the number of
+observations before differencing.
+
+**Change after v1.3.0.** Up to v1.3.0 the Normal log-likelihood omitted −½ log 2π per
+observation (the Student-t one did not). Normal log-likelihoods are now lower by
+m · ½ log 2π ≈ 0.919 m, and AIC and BIC higher by twice that. Parameter estimates do not
+change: the term is the same at every parameter value. Because the term scales with m,
+which depends on d, `ag select` can now rank candidates with different d differently.
+
 ## Selection Criteria
 
 ### 1. BIC (Bayesian Information Criterion)
