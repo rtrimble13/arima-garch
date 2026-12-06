@@ -1,6 +1,7 @@
 #include "ag/io/CsvReader.hpp"
 #include "ag/io/CsvWriter.hpp"
 
+#include <cstring>
 #include <filesystem>
 #include <string>
 
@@ -623,6 +624,34 @@ TEST(csv_read_empty_in_middle_with_trailing) {
     auto result = CsvReader::read_from_string(csv_content, options);
     REQUIRE(!result.has_value());
     // Should fail because there's an empty value in the middle
+}
+
+// Full precision is CsvWriter's default (#166).
+namespace {
+bool sameBitsCsv(double a, double b) {
+    return std::memcmp(&a, &b, sizeof(double)) == 0;
+}
+}  // namespace
+
+TEST(csv_writer_default_is_full_precision) {
+    const ag::data::TimeSeries ts{1.0 / 3.0, 0.1 + 0.2, -2.0 / 7.0, 1e-17, 12345.678901234567};
+    auto text = ag::io::CsvWriter::write_to_string(ts);
+    REQUIRE(text.has_value());
+    auto parsed = ag::io::CsvReader::read_from_string(*text);
+    REQUIRE(parsed.has_value());
+    REQUIRE(parsed->size() == ts.size());
+    for (std::size_t i = 0; i < ts.size(); ++i) {
+        REQUIRE(sameBitsCsv((*parsed)[i], ts[i]));
+    }
+}
+
+TEST(csv_writer_fixed_decimals_are_opt_in) {
+    const ag::data::TimeSeries ts{1.0 / 3.0};
+    ag::io::CsvWriterOptions options;
+    options.precision = 4;
+    auto text = ag::io::CsvWriter::write_to_string(ts, options);
+    REQUIRE(text.has_value());
+    REQUIRE(*text == "0.3333\n");
 }
 
 int main() {

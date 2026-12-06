@@ -1,8 +1,9 @@
 #include "ag/io/CsvWriter.hpp"
 
+#include "ag/io/NumberFormat.hpp"
+
 #include <fstream>
 #include <iomanip>
-#include <limits>
 #include <sstream>
 
 namespace ag::io {
@@ -18,12 +19,10 @@ expected<std::string, CsvWriteError> CsvWriter::write_to_string(const data::Time
 
     std::ostringstream oss;
 
-    // Set precision
-    if (options.precision >= 0) {
+    // Fixed decimals only when asked for; otherwise every value round-trips.
+    const bool fixed_decimals = options.precision >= 0;
+    if (fixed_decimals) {
         oss << std::fixed << std::setprecision(options.precision);
-    } else {
-        // Maximum precision
-        oss << std::setprecision(std::numeric_limits<double>::max_digits10);
     }
 
     // Write header if configured
@@ -48,7 +47,12 @@ expected<std::string, CsvWriteError> CsvWriter::write_to_string(const data::Time
         }
 
         // Write value
-        oss << timeseries[i] << '\n';
+        if (fixed_decimals) {
+            oss << timeseries[i];
+        } else {
+            oss << formatRoundTrip(timeseries[i]);
+        }
+        oss << '\n';
     }
 
     return oss.str();

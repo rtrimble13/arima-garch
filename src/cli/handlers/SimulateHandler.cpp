@@ -1,4 +1,5 @@
 #include "ag/api/Engine.hpp"
+#include "ag/io/NumberFormat.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 
@@ -48,8 +49,9 @@ int handleSimulate(const std::string& arimaOrder, const std::string& garchOrder,
             writeTextFile(outputFile, [&](std::ofstream& file) {
                 file << "observation,return,volatility\n";
                 for (size_t i = 0; i < sim_result.value().returns.size(); ++i) {
-                    file << (i + 1) << "," << sim_result.value().returns[i] << ","
-                         << sim_result.value().volatilities[i] << "\n";
+                    file << (i + 1) << "," << ag::io::formatRoundTrip(sim_result.value().returns[i])
+                         << "," << ag::io::formatRoundTrip(sim_result.value().volatilities[i])
+                         << "\n";
                 }
             });
             fmt::print("Simulation saved to {}\n", outputFile);

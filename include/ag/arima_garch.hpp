@@ -12,6 +12,7 @@
 #include "ag/forecasting/Forecaster.hpp"
 #include "ag/io/CsvReader.hpp"
 #include "ag/io/CsvWriter.hpp"
+#include "ag/io/NumberFormat.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/ArimaSpec.hpp"
 #include "ag/models/GarchSpec.hpp"

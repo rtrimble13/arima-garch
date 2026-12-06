@@ -82,15 +82,25 @@ Date,Returns
 
 ### Output Data Format
 
+**Precision.** Every number `ag` writes to a file (forecast, simulation and diagnostics
+files, and the model file) is written at full precision: the shortest decimal string
+that reads back as exactly the same double, for example `0.1`, `1.2e-05` or
+`0.30000000000000004`. A value read from the file is bit-for-bit the value `ag`
+computed, so another tool can compare against it at any tolerance. Formatted,
+rounded numbers appear only in the tables printed to the terminal. (Up to v1.3.0 the
+CSV files were written at six significant digits.) In the library, `CsvWriter` writes
+full precision by default; `CsvWriterOptions::precision` set to 0 or more writes that
+many fixed decimals instead, for display.
+
 #### Forecast Output
 
 When generating forecasts with `ag forecast`, the output CSV contains:
 
 ```csv
 step,mean,variance,std_dev
-1,0.0125,0.0001,0.01
-2,0.0126,0.00012,0.01095
-3,0.0127,0.00013,0.0114
+1,-0.02540529595889962,0.614802115052053,0.7840931800826053
+2,-0.008541172288514903,0.5725819003721627,0.7566914168749126
+3,-0.007980521992418822,0.53534481393485,0.7316726139024543
 ```
 
 **Columns:**
@@ -105,9 +115,9 @@ When using `ag sim`, the output contains simulated returns and volatilities:
 
 ```csv
 observation,return,volatility
-1,0.0156,0.0098
-2,-0.0089,0.0102
-3,0.0234,0.0105
+1,-0.23344472534848942,0.42426406871192834
+2,0.09482485986813058,0.4104261736041003
+3,0.23556408464242273,0.39706097783457256
 ```
 
 **Columns:**
@@ -602,7 +612,8 @@ ag simulate -m fitted_model.json -p 100 -n 252 -o simulations.csv --stats
 - Use descriptive column names (e.g., "returns", "log_returns")
 - Keep one value per row; avoid manual line breaks
 - Check for missing values before analysis (library doesn't support missing data)
-- Save data with sufficient precision (at least 6 decimal places for returns)
+- Save data with sufficient precision (at least 6 decimal places for returns; full
+  precision if results are to be compared with another tool)
 
 ### Model Files
 - Always save fitted models with descriptive filenames

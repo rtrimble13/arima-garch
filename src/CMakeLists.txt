@@ -51,8 +51,9 @@ target_include_directories(arimagarch PUBLIC
 target_link_libraries(arimagarch PUBLIC fmt::fmt nlohmann_json::nlohmann_json)
 
 # CLI executable target
-add_executable(ag
-    cli/main.cpp
+# The subcommand handlers, as a library so tests can call them directly
+# (tests/unit/test_cli_output_precision.cpp). Linked into `ag`; not installed.
+add_library(ag_cli STATIC
     cli/CliUtils.cpp
     cli/handlers/DiagnosticsHandler.cpp
     cli/handlers/FitHandler.cpp
@@ -61,9 +62,14 @@ add_executable(ag
     cli/handlers/SimulateFromModelHandler.cpp
     cli/handlers/SimulateHandler.cpp
 )
+target_include_directories(ag_cli PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/cli)
+target_link_libraries(ag_cli PUBLIC arimagarch)
 
-target_include_directories(ag PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cli)
-target_link_libraries(ag PRIVATE arimagarch CLI11::CLI11)
+add_executable(ag
+    cli/main.cpp
+)
+
+target_link_libraries(ag PRIVATE ag_cli CLI11::CLI11)
 
 # Stage `ag` under examples/terminal/bin so the terminal example scripts find
 # it at a stable, generator-independent path. Opt-in:

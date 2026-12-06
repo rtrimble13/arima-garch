@@ -1,3 +1,4 @@
+#include "ag/io/NumberFormat.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 #include "ag/simulation/ArimaGarchSimulator.hpp"
 #include "ag/stats/Descriptive.hpp"
@@ -51,8 +52,9 @@ int handleSimulateFromModel(const std::string& modelFile, int numPaths, int leng
                 for (int path = 0; path < numPaths; ++path) {
                     const auto& result = all_paths[path];
                     for (std::size_t i = 0; i < result.returns.size(); ++i) {
-                        file << (path + 1) << "," << (i + 1) << "," << result.returns[i] << ","
-                             << result.volatilities[i] << "\n";
+                        file << (path + 1) << "," << (i + 1) << ","
+                             << ag::io::formatRoundTrip(result.returns[i]) << ","
+                             << ag::io::formatRoundTrip(result.volatilities[i]) << "\n";
                     }
                 }
             });
