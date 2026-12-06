@@ -53,9 +53,12 @@ struct CsvWriterOptions {
     /**
      * @brief Number of decimal places for formatting values.
      *
-     * Use -1 for maximum precision.
+     * The default, -1, writes every value at full precision: the shortest
+     * decimal string that reads back as the same double (formatRoundTrip in
+     * NumberFormat.hpp). A value of 0 or more writes that many fixed decimals
+     * instead, which loses precision; it is opt-in, for display.
      */
-    int precision = 6;
+    int precision = -1;
 };
 
 /**

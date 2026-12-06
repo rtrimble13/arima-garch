@@ -1,4 +1,5 @@
 #include "ag/api/Engine.hpp"
+#include "ag/io/NumberFormat.hpp"
 
 #include <cmath>
 #include <fstream>
@@ -36,9 +37,11 @@ int handleForecast(const std::string& modelFile, int horizon, const std::string&
             writeTextFile(outputFile, [&](std::ofstream& file) {
                 file << "step,mean,variance,std_dev\n";
                 for (int i = 0; i < horizon; ++i) {
-                    file << (i + 1) << "," << forecast_result.value().mean_forecasts[i] << ","
-                         << forecast_result.value().variance_forecasts[i] << ","
-                         << std::sqrt(forecast_result.value().variance_forecasts[i]) << "\n";
+                    const double mean = forecast_result.value().mean_forecasts[i];
+                    const double variance = forecast_result.value().variance_forecasts[i];
+                    file << (i + 1) << "," << ag::io::formatRoundTrip(mean) << ","
+                         << ag::io::formatRoundTrip(variance) << ","
+                         << ag::io::formatRoundTrip(std::sqrt(variance)) << "\n";
                 }
             });
             fmt::print("\nForecasts saved to {}\n", outputFile);

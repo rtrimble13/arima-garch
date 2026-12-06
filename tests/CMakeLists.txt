@@ -288,6 +288,14 @@ target_include_directories(test_cli_errors PRIVATE ${PROJECT_SOURCE_DIR}/src/cli
 target_link_libraries(test_cli_errors PRIVATE arimagarch)
 add_test(NAME test_cli_errors COMMAND test_cli_errors)
 
+# Full precision of every number written to a file (calls the CLI handlers)
+add_executable(test_output_precision
+    unit/test_output_precision.cpp
+    unit/test_framework.cpp
+)
+target_link_libraries(test_output_precision PRIVATE ag_cli)
+add_test(NAME test_output_precision COMMAND test_output_precision)
+
 # Integration tests
 add_executable(test_integration_e2e
     unit/test_integration_e2e.cpp

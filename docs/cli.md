@@ -168,8 +168,8 @@ ag forecast -m best_model.json -n 30 -o forecasts.csv
 ```
 
 **Output:**
-- Table of mean forecasts and standard deviations for each step
-- Optional CSV file with columns: `step`, `mean`, `variance`, `std_dev`
+- Table of mean forecasts and standard deviations for each step (rounded, for display)
+- Optional CSV file with columns: `step`, `mean`, `variance`, `std_dev`, every value at full precision (it reads back as the same double; see [File Formats](file_formats.md#output-data-format))
 
 ### 4. `sim` - Simulate Synthetic Data
 
@@ -201,7 +201,7 @@ ag sim -a 2,0,1 -g 1,1 -n 5000 -s 12345 -o large_sample.csv
 ```
 
 **Output:**
-- CSV file with columns: `observation`, `return`, `volatility`
+- CSV file with columns: `observation`, `return`, `volatility`, at full precision
 - Console message confirming successful simulation and distribution used
 
 **Note:** The simulation uses default parameter values. For custom parameters, use the library API directly or modify and re-save a model JSON file.
@@ -236,7 +236,7 @@ ag simulate -m model.json -p 100 -n 252 -s 42 -o monte_carlo.csv
 ```
 
 **Output:**
-- CSV file with columns: `path`, `observation`, `return`, `volatility`
+- CSV file with columns: `path`, `observation`, `return`, `volatility`, at full precision
 - Optional summary statistics (mean, std dev, min, max, skewness, kurtosis)
 - First path values displayed for reproducibility verification
 
