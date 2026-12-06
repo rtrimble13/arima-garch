@@ -275,6 +275,106 @@ ag diagnostics -m best_model.json -d returns.csv -o diagnostics.json
 - Jarque-Bera test results (normality test)
 - Optional JSON file with detailed test statistics
 
+### 7. `filter` - Apply Observations at Fixed Parameters
+
+Pass new observations through a saved model at its parameters, with no estimation, and
+report what the model's recursion produced: each observation's residual, conditional
+variance and standardized residual, and the log-likelihood of the observations. The
+updated model, whose state continues from the last observation, can be saved and
+forecast from. This is how another tool's GARCH implementation is checked against `ag`
+at fixed parameters: hand `ag` the same parameters, initial state and series, and
+compare the variances, the log-likelihood and the forecasts.
+
+**Usage:**
+```bash
+ag filter -m <model_file> -d <data_file> (--normal | --t-dist <df>) \
+          [-o <updated_model>] [--out-series <file>] [--out-summary <file>] \
+          [--initial-variance <h0>] [--initial-sq-residual <e0sq>]
+```
+
+**Options:**
+- `-m, --model` (required): Model file (JSON). A fitted model's file, or a minimal one
+  written by hand (below)
+- `-d, --data` (required): Observations to apply, in CSV format (first numeric column).
+  For a model with d > 0, these are levels; the model differences them
+- `--normal` or `--t-dist DF` (one is required): The innovation distribution for the
+  log-likelihood. A model file does not record its distribution, so the command refuses
+  (exit `2`) rather than assume one. `--t-dist` takes the same degrees of freedom as
+  `fit` (> 2)
+- `-o, --output` (optional): Write the updated model: the same parameters, with the
+  state after the last observation. `ag forecast` on it forecasts from there, and
+  `ag filter` on it continues the series. Its metadata keeps the input file's `seed`;
+  `--timestamp` adds the time
+- `--out-series FILE` (optional): Write one row per observation, at full precision:
+  `observation,residual,variance,std_residual,loglik`. `observation` is the 1-based row
+  of the observation in the data file; `residual` is εₜ (on the differenced scale when
+  d > 0), `variance` hₜ, `std_residual` εₜ/√hₜ, `loglik` the observation's term of the
+  log-likelihood
+- `--out-summary FILE` (optional): Write a JSON object with `log_likelihood`,
+  `observations` (rows read), `observations_filtered` (rows with an innovation),
+  `distribution` and `df` (`null` for Normal)
+- `--initial-variance H0` (optional, > 0): Start the recursion from this pre-sample
+  conditional variance: every hₜ₋ⱼ before the first observation is set to H0
+- `--initial-sq-residual E0SQ` (optional, ≥ 0): Start the recursion from this pre-sample
+  squared residual: every ε²ₜ₋ᵢ before the first observation is set to E0SQ
+- `--no-header` (optional): CSV file has no header row (default: expect header)
+
+**The initial state.** Without the two `--initial-*` options, the recursion starts from
+the model file's saved `state`. A fitted model's file holds the state after its last
+observation, so filtering new observations continues the series. A model file with no
+`state` block starts fresh: hₜ₋ⱼ = h₀ = ω / (1 − Σα − Σβ), the unconditional variance,
+and ε²ₜ₋ᵢ = 0, which is the initialization a fit uses (see
+[the log-likelihood](model_selection.md#the-log-likelihood)). To match another tool's
+initialization, state it: `arch`, for example, starts its GARCH(1,1) recursion from a
+backcast b, with σ²₁ = ω + α·b + β·b, which `--initial-variance b
+--initial-sq-residual b` reproduces. For GARCH(1,1) the first filtered variance is
+h₁ = ω + α·E0SQ + β·H0.
+
+**The log-likelihood** is the documented one: the sum, over the rows written, of each
+observation's term, −½(log 2π + log hₜ + εₜ²/hₜ) under `--normal`, or the unit-variance
+Student-t term under `--t-dist`. Filtering a series from a fresh model at a fit's
+parameters gives the log-likelihood the fit reported. It is printed on stdout at full
+precision (`Log-likelihood: …`) and written to `--out-summary`.
+
+**Observations that produce no row.** A model with d > 0 needs d levels before it has a
+difference. A fitted model's file carries its last levels, so every new observation
+produces a row. A fresh model (no `state.differencer`) consumes the first d
+observations priming its differencing; they produce no row, and the command says how
+many.
+
+**A minimal model file.** To filter at parameters estimated elsewhere, write the
+specification and the parameters; nothing else is required:
+
+```json
+{
+  "spec": {"arima": {"p": 0, "d": 0, "q": 0}, "garch": {"p": 1, "q": 1}},
+  "parameters": {
+    "arima": {"intercept": 0.0, "ar_coef": [], "ma_coef": []},
+    "garch": {"omega": 0.02, "alpha_coef": [0.09], "beta_coef": [0.87]}
+  }
+}
+```
+
+`garch.p` is the number of GARCH (β) terms and `garch.q` the number of ARCH (α) terms;
+`alpha_coef` has `q` entries and `beta_coef` `p`. With ARIMA(0,0,0) the mean is the
+constant `intercept` (0.0 for a zero-mean model). A model needs a GARCH component:
+an ARIMA-only model is refused (exit `2`). Write numbers with all their digits (for
+example, Python's `repr`); JSON numbers are read back exactly.
+
+**Example:**
+```bash
+# Filter 500 returns through hand-written parameters, from arch's backcast b = 1.37
+ag filter -m params.json -d returns.csv --t-dist 7.5 \
+  --initial-variance 1.37 --initial-sq-residual 1.37 \
+  --out-series filtered.csv --out-summary filtered.json -o updated.json
+
+# Then forecast from the last observation
+ag forecast -m updated.json -n 252 -o forecasts.csv
+
+# Continue a fitted model with new data
+ag filter -m fitted_model.json -d new_returns.csv --normal -o fitted_model_updated.json
+```
+
 ## Data Format
 
 ### Input Data (CSV)
@@ -463,6 +563,8 @@ ag fit --help
 ag select --help
 ag forecast --help
 ag sim --help
+ag simulate --help
+ag filter --help
 ag diagnostics --help
 ```
 

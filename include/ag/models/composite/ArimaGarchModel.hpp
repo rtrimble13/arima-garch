@@ -39,6 +39,13 @@ struct ArimaGarchParameters {
 struct ArimaGarchOutput {
     double mu_t;  // Conditional mean at time t
     double h_t;   // Conditional variance at time t
+    // Innovation ε_t on the differenced scale, exactly as the recursion used
+    // it (y_t - mu_t can differ from it in the last bit). Meaningful only when
+    // has_innovation is true.
+    double eps_t = 0.0;
+    // False for predict(), and for update() while a d > 0 model's
+    // differencer is still priming (no innovation exists yet).
+    bool has_innovation = false;
 };
 
 /**

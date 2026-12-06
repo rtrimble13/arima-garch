@@ -5,10 +5,57 @@
 #include "ag/models/arima/ArimaModel.hpp"
 #include "ag/models/garch/GarchModel.hpp"
 
+#include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <vector>
 
 namespace ag::estimation {
+
+/**
+ * @brief One observation's term of the Normal negative log-likelihood:
+ *        0.5 * (log(2π) + log(h) + ε² / h).
+ *
+ * Shared by ArimaGarchLikelihood and Engine::filter so both evaluate exactly
+ * the same definition.
+ */
+class NormalNllTerm {
+public:
+    NormalNllTerm() : half_log_2pi_(0.5 * std::log(2.0 * std::numbers::pi)) {}
+
+    [[nodiscard]] double operator()(double eps, double h) const noexcept {
+        return half_log_2pi_ + 0.5 * (std::log(h) + (eps * eps) / h);
+    }
+
+private:
+    double half_log_2pi_;
+};
+
+/**
+ * @brief One observation's term of the unit-variance Student-t negative
+ *        log-likelihood with df > 2 degrees of freedom:
+ *        -log Γ((df+1)/2) + log Γ(df/2) + 0.5 log(π (df-2)) + 0.5 log(h)
+ *        + ((df+1)/2) log(1 + ε² / ((df-2) h)).
+ *
+ * The df-only constants are computed once, at construction.
+ */
+class StudentTNllTerm {
+public:
+    explicit StudentTNllTerm(double df)
+        : df_minus_2_(df - 2.0), half_df_plus_1_((df + 1.0) / 2.0),
+          df_constant_(-std::lgamma(half_df_plus_1_) + std::lgamma(df / 2.0) +
+                       0.5 * std::log(std::numbers::pi * df_minus_2_)) {}
+
+    [[nodiscard]] double operator()(double eps, double h) const noexcept {
+        const double standardized_sq = (eps * eps) / (df_minus_2_ * h);
+        return df_constant_ + 0.5 * std::log(h) + half_df_plus_1_ * std::log1p(standardized_sq);
+    }
+
+private:
+    double df_minus_2_;
+    double half_df_plus_1_;
+    double df_constant_;
+};
 
 // InnovationDistribution is defined in InnovationSpec.hpp; included here
 // so existing call sites that reach for it through Likelihood.hpp still

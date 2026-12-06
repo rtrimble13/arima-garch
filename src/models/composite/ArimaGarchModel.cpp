@@ -83,7 +83,7 @@ ArimaGarchOutput ArimaGarchModel::update(double y_t) {
 
     // The conditional mean on the original level scale satisfies
     // y_t - mu_level = eps_t, so re-integrate by mu_level = y_t - eps_t.
-    return ArimaGarchOutput{y_t - eps_t, h_t};
+    return ArimaGarchOutput{y_t - eps_t, h_t, eps_t, true};
 }
 
 ArimaGarchOutput ArimaGarchModel::predict() const {

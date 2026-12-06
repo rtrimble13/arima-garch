@@ -44,7 +44,7 @@ double ArimaGarchLikelihood::computeNegativeLogLikelihood(
         // Normal distribution: NLL = Σ 0.5 * (log(2π) + log(h_t) + ε_t² / h_t).
         // The log(2π) term does not move the optimum, but it is part of the
         // log-likelihood that is reported and enters AIC and BIC (#164).
-        const double half_log_2pi = 0.5 * std::log(2.0 * std::numbers::pi);
+        const NormalNllTerm term;
         for (std::size_t t = 0; t < residuals.size(); ++t) {
             double eps_t = residuals[t];
             double h_t = conditional_variances[t];
@@ -56,16 +56,13 @@ double ArimaGarchLikelihood::computeNegativeLogLikelihood(
                 throw std::runtime_error("Conditional variance must be positive and finite");
             }
 
-            nll += half_log_2pi + 0.5 * (std::log(h_t) + (eps_t * eps_t) / h_t);
+            nll += term(eps_t, h_t);
         }
     } else {  // StudentT
         // Student-t distribution. The df-only constant terms factor out of
-        // the inner loop and are far from free (two lgamma calls); compute
-        // them once.
-        const double df_minus_2 = df - 2.0;
-        const double half_df_plus_1 = (df + 1.0) / 2.0;
-        const double df_constant = -std::lgamma(half_df_plus_1) + std::lgamma(df / 2.0) +
-                                   0.5 * std::log(std::numbers::pi * df_minus_2);
+        // the inner loop and are far from free (two lgamma calls); the term
+        // object computes them once.
+        const StudentTNllTerm term(df);
 
         for (std::size_t t = 0; t < residuals.size(); ++t) {
             double eps_t = residuals[t];
@@ -75,8 +72,7 @@ double ArimaGarchLikelihood::computeNegativeLogLikelihood(
                 throw std::runtime_error("Conditional variance must be positive and finite");
             }
 
-            const double standardized_sq = (eps_t * eps_t) / (df_minus_2 * h_t);
-            nll += df_constant + 0.5 * std::log(h_t) + half_df_plus_1 * std::log1p(standardized_sq);
+            nll += term(eps_t, h_t);
         }
     }
 

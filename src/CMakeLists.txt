@@ -56,6 +56,7 @@ target_link_libraries(arimagarch PUBLIC fmt::fmt nlohmann_json::nlohmann_json)
 add_library(ag_cli STATIC
     cli/CliUtils.cpp
     cli/handlers/DiagnosticsHandler.cpp
+    cli/handlers/FilterHandler.cpp
     cli/handlers/FitHandler.cpp
     cli/handlers/ForecastHandler.cpp
     cli/handlers/SelectHandler.cpp
