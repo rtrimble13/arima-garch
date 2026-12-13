@@ -6,7 +6,9 @@ This document describes the file formats used by the `arima-garch` library and C
 
 ### Input Data Format
 
-The library and CLI tool expect time series data in CSV (Comma-Separated Values) format. The CSV parser is flexible and supports multiple layouts.
+The library and CLI tool expect time series data in CSV (Comma-Separated Values) format. The CSV parser supports several layouts. The CLI expects a header unless you
+pass `--no-header`. Library callers set `CsvReaderOptions::has_header` themselves,
+with no header assumed by default.
 
 #### Simple Format (Single Column)
 
@@ -21,7 +23,7 @@ Value
 0.0156
 ```
 
-Or without header:
+Or without a header, using `--no-header` in the CLI:
 ```csv
 1.5
 2.3
@@ -34,7 +36,6 @@ Or without header:
 - Each row contains a single numeric value
 - Values can be positive or negative
 - Values can use decimal notation (e.g., `0.0123`) or scientific notation (e.g., `1.23e-2`)
-- Optional header row (will be automatically detected and skipped)
 
 #### Multi-Column Format
 
@@ -47,7 +48,7 @@ Date,Value,Volume
 2024-01-03,0.0201,1100
 ```
 
-The CLI automatically uses "Value" here because it is the only numeric measurement column.
+Use `--column Value` to select the measurements instead of `Volume`.
 
 ```csv
 returns,volatility,other
@@ -56,13 +57,11 @@ returns,volatility,other
 0.018,0.004,110
 ```
 
-The CLI will use the first column ("returns").
+Use `--column returns` to select the returns series from these numeric columns.
 
-**Requirements:**
-- Comma-separated values
-- First column is used as the time series data (unless it's a date/time column)
-- Optional header row
-- Other columns are ignored by CLI tools
+For library calls, the default `CsvReaderOptions` still detects the first numeric
+column. Set `value_column` to a zero-based index or use `value_column_name` with a
+header to choose a specific series. CLI indexes start at 1.
 
 #### Date-Indexed Format
 
@@ -76,9 +75,9 @@ Date,Returns
 ```
 
 **Requirements:**
-- First column can be date/time (will be ignored, only values are used)
-- Second column contains the numeric values to be modeled
-- Date formats are not parsed; the library only uses the numeric values
+The CLI infers Returns here as the only numeric measurement column. Dates are
+not parsed. To choose Returns when other numeric columns are present, pass
+`--column Returns`.
 
 ### Output Data Format
 

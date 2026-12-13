@@ -38,7 +38,7 @@ std::tuple<int, int> parseGarchOrder(const std::string& order);
  *
  * @param filepath Path to CSV file
  * @param has_header Whether the CSV file has a header row
- * @param column Column name or 1-based index, or empty to infer
+ * @param column Column name or 1-based index, optionally prefixed with name: or index:
  * @return Vector of time series values
  * @throws std::invalid_argument if the column selector is invalid
  * @throws std::runtime_error if the file or selected column cannot be read

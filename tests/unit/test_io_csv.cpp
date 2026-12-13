@@ -41,6 +41,20 @@ TEST(csv_named_value_column_requires_a_unique_header) {
     REQUIRE(result.error().message.find("No unique column named 'value'") != std::string::npos);
 }
 
+TEST(csv_checks_for_a_header_that_conflicts_with_a_position) {
+    CsvReaderOptions options;
+    options.has_header = true;
+    options.value_column = 0;
+    options.value_column_index_token = "1";
+    const auto conflict = CsvReader::read_from_string("observation,1\n1,0.5\n2,-0.25\n", options);
+    REQUIRE(!conflict.has_value());
+    REQUIRE(conflict.error().message.find("--column name:1") != std::string::npos);
+
+    const auto same_column = CsvReader::read_from_string("1,return\n0.5,1.25\n-0.25,-0.5\n", options);
+    REQUIRE(same_column.has_value());
+    REQUIRE((*same_column)[0] == 0.5);
+}
+
 // Test reading a simple CSV file without header
 TEST(csv_read_simple) {
     // Path is relative to build/tests directory where ctest runs the executable

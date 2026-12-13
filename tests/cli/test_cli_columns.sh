@@ -11,6 +11,7 @@ expect_success "sim writes observation, return and volatility" sim -a 0,0,0 -g 1
 cut -d, -f2 sim.csv >measured.csv
 { echo "row_id,return"; tail -n +2 sim.csv | cut -d, -f1,2; } >generic.csv
 tail -n +2 generic.csv >headerless.csv
+{ echo "observation,1"; tail -n +2 generic.csv; } >numeric-header.csv
 { echo "observation,return"; tail -n +2 sim.csv | awk -F, '{ print $1 + 100 "," $2 }'; } >named.csv
 { echo "value,alternate"; tail -n +2 sim.csv | cut -d, -f2,3; } >ambiguous.csv
 { echo "observation"; tail -n +2 sim.csv | cut -d, -f1; } >counter.csv
@@ -52,6 +53,14 @@ expect_failure 3 "diagnostics rejects ambiguous input" diagnostics -m measured.j
 expect_failure 3 "filter rejects ambiguous input" filter -m measured.json --normal -d ambiguous.csv
 expect_failure 3 "an unknown header is invalid input" "${fit[@]}" -d sim.csv --column missing
 expect_stderr_contains "'return'" "unknown header diagnostics include available columns"
+expect_failure 3 "bare numeric selection refuses a conflicting numeric header" "${fit[@]}" -d numeric-header.csv --column 1
+expect_stderr_contains "name:1" "the refusal explains how to select the numeric header"
+expect_stderr_contains "index:1" "the refusal explains how to select the first position"
+expect_success "explicit numeric header selects its named measurements" "${fit[@]}" -d numeric-header.csv --column name:1 -o numeric-name.json
+check "numeric header name uses the measured series" same_file measured.json numeric-name.json
+expect_success "explicit positional override can choose the counter" "${fit[@]}" -d numeric-header.csv --column index:1 -o numeric-position.json
+expect_success "explicit counter-only reference" "${fit[@]}" -d counter.csv --column index:1 -o counter-model.json
+check "numeric position intentionally uses the counter series" same_file counter-model.json numeric-position.json
 expect_failure 2 "index zero is an invalid argument" "${fit[@]}" -d sim.csv --column 0
 expect_failure 2 "headerless input requires a numeric selector" "${fit[@]}" -d headerless.csv --no-header --column return
 

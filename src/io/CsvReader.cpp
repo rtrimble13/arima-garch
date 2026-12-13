@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -249,6 +250,17 @@ CsvReader::read_from_string(std::string_view csv_content, const CsvReaderOptions
 
     constexpr auto automatic = std::numeric_limits<std::size_t>::max();
     std::size_t detected_value_column = options.value_column;
+    if (options.value_column_index_token && detected_value_column != automatic) {
+        const auto& token = *options.value_column_index_token;
+        const auto named = std::find(header_row.begin(), header_row.end(), token);
+        if (named != header_row.end() &&
+            (static_cast<std::size_t>(named - header_row.begin()) != detected_value_column ||
+             std::find(std::next(named), header_row.end(), token) != header_row.end())) {
+            return unexpected(CsvReadError{
+                "Column '" + token + "' names a header and a position. Use --column name:" +
+                token + " for a unique header or --column index:" + token + " for the position."});
+        }
+    }
     if (options.value_column_name || detected_value_column == automatic) {
         std::size_t max_columns = 0;
         for (const auto& row : all_rows) {

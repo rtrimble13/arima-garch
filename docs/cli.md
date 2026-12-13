@@ -397,6 +397,12 @@ remains, or none remains, the command reports the available columns and exits 3.
 
 Use `--column NAME|INDEX` to make a deliberate choice. Names match one CSV
 header exactly. Column indexes start at 1 and also work with `--no-header`.
+If a number names one header and also points to a different position, the
+command exits 3. Use `--column name:1` for the header `1`, or
+`--column index:1` for the first column. Use `name:` for any numeric
+header when selecting by name. Explicit selections may choose a counter
+if it is the series you want to analyze.
+
 Missing or duplicate column names and unusable values exit 3. Invalid index
 syntax such as `0` and names supplied with `--no-header` exit 2.
 

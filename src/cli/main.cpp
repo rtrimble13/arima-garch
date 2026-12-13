@@ -46,7 +46,9 @@ void addColumnOption(CLI::App* command, std::string& column) {
             return value.empty() ? "give a column name or a 1-based index" : "";
         },
         "NAME|INDEX", "Column");
-    command->add_option("--column", column, "Value column by header name or 1-based index")
+    command
+        ->add_option("--column", column,
+                     "Value column by header name or 1-based index (use name: or index: to disambiguate)")
         ->type_name("NAME|INDEX")
         ->check(nonempty);
 }

@@ -55,6 +55,9 @@ struct CsvReaderOptions {
 
     /// Opt in to CLI-style safe inference when no column was selected explicitly.
     bool require_unambiguous_column = false;
+
+    /// Refuse a positional selector that spells a header for a different column.
+    std::optional<std::string> value_column_index_token;
 };
 
 /**
