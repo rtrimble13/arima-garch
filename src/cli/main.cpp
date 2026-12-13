@@ -47,12 +47,12 @@ void addColumnOption(CLI::App* command, std::string& column) {
         },
         "NAME|INDEX", "Column");
     command
-        ->add_option("--column", column,
-                     "Value column by header name or 1-based index (use name: or index: to disambiguate)")
+        ->add_option(
+            "--column", column,
+            "Value column by header name or 1-based index (use name: or index: to disambiguate)")
         ->type_name("NAME|INDEX")
         ->check(nonempty);
 }
-
 
 }  // namespace
 
@@ -78,9 +78,7 @@ int main(int argc, char* argv[]) {
     unsigned int fit_seed = ag::estimation::kDefaultFitSeed;
     bool fit_timestamp = false;
 
-    fit->add_option("-d,--data", fit_data_file,
-                    "Input data file (CSV format)")
-        ->required();
+    fit->add_option("-d,--data", fit_data_file, "Input data file (CSV format)")->required();
     fit->add_option("-a,--arima", fit_arima_order, "ARIMA order as p,d,q (e.g., 1,1,1)");
     fit->add_option("-g,--garch", fit_garch_order, "GARCH order as p,q (e.g., 1,1)");
     fit->add_option("-o,--output,--out", fit_output_file, "Output model file (JSON format)");
@@ -95,9 +93,9 @@ int main(int argc, char* argv[]) {
     fit->callback([&]() {
         const bool use_student_t = fit->count("--t-dist") > 0;
         const double df = use_student_t ? fit_student_t_df : 2.0;
-        exit_code =
-            ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order, fit_output_file,
-                               fit_no_header, use_student_t, df, fit_seed, fit_timestamp, fit_column);
+        exit_code = ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order,
+                                       fit_output_file, fit_no_header, use_student_t, df, fit_seed,
+                                       fit_timestamp, fit_column);
     });
 
     // ----- select -----
@@ -116,10 +114,7 @@ int main(int argc, char* argv[]) {
     unsigned int select_seed = ag::estimation::kDefaultFitSeed;
     bool select_timestamp = false;
 
-    select
-        ->add_option("-d,--data", select_data_file,
-                     "Input data file (CSV format)")
-        ->required();
+    select->add_option("-d,--data", select_data_file, "Input data file (CSV format)")->required();
     select->add_option("--max-p", select_max_p, "Maximum ARIMA AR order (default: 2)");
     select->add_option("--max-d", select_max_d, "Maximum ARIMA differencing order (default: 1)");
     select->add_option("--max-q", select_max_q, "Maximum ARIMA MA order (default: 2)");
@@ -136,10 +131,10 @@ int main(int argc, char* argv[]) {
     select->add_option("--seed", select_seed, kSeedHelp)->check(kFitSeed);
     select->add_flag("--timestamp", select_timestamp, kTimestampHelp);
     select->callback([&]() {
-        exit_code = ag::cli::handleSelect(select_data_file, select_max_p, select_max_d,
-                                          select_max_q, select_max_garch_p, select_max_garch_q,
-                                          select_criterion, select_output_file, select_top_k,
-                                          select_no_header, select_seed, select_timestamp, select_column);
+        exit_code = ag::cli::handleSelect(
+            select_data_file, select_max_p, select_max_d, select_max_q, select_max_garch_p,
+            select_max_garch_q, select_criterion, select_output_file, select_top_k,
+            select_no_header, select_seed, select_timestamp, select_column);
     });
 
     // ----- forecast -----
@@ -233,9 +228,7 @@ int main(int argc, char* argv[]) {
 
     filter->add_option("-m,--model", filter_request.model_file, "Input model file (JSON format)")
         ->required();
-    filter
-        ->add_option("-d,--data", filter_request.data_file,
-                     "Observations to apply (CSV format)")
+    filter->add_option("-d,--data", filter_request.data_file, "Observations to apply (CSV format)")
         ->required();
     filter->add_option("-o,--output,--out", filter_request.output_model_file,
                        "Write the updated model (state after the last observation) to this file");
@@ -288,9 +281,7 @@ int main(int argc, char* argv[]) {
 
     diagnostics->add_option("-m,--model", diag_model_file, "Input model file (JSON format)")
         ->required();
-    diagnostics
-        ->add_option("-d,--data", diag_data_file,
-                     "Input data file (CSV format)")
+    diagnostics->add_option("-d,--data", diag_data_file, "Input data file (CSV format)")
         ->required();
     diagnostics->add_option("-o,--output,--out", diag_output_file,
                             "Output diagnostics file (JSON format)");

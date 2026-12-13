@@ -13,8 +13,7 @@
 namespace ag::cli {
 
 int handleDiagnostics(const std::string& modelFile, const std::string& dataFile,
-                      const std::string& outputFile, bool no_header,
-                      const std::string& column) {
+                      const std::string& outputFile, bool no_header, const std::string& column) {
     return executeWithErrorHandling([&]() {
         fmt::print("Loading model from {}...\n", modelFile);
         const auto model = readModelOrFail(modelFile);

@@ -144,10 +144,11 @@ std::string available_columns(const std::vector<std::string>& header, std::size_
     return labels.str();
 }
 
-expected<std::size_t, CsvReadError> infer_value_column(
-    const CsvRows& rows, const std::vector<std::string>& header, std::size_t count) {
-    const std::string selection_help = " Available columns: " + available_columns(header, std::max(count, header.size())) +
-                                       ". Specify a value column explicitly.";
+expected<std::size_t, CsvReadError>
+infer_value_column(const CsvRows& rows, const std::vector<std::string>& header, std::size_t count) {
+    const std::string selection_help =
+        " Available columns: " + available_columns(header, std::max(count, header.size())) +
+        ". Specify a value column explicitly.";
     if (header.size() == 3 && header[0] == "observation" && header[1] == "return" &&
         header[2] == "volatility") {
         if (is_observation_sequence(rows, 1)) {
@@ -257,8 +258,8 @@ CsvReader::read_from_string(std::string_view csv_content, const CsvReaderOptions
             (static_cast<std::size_t>(named - header_row.begin()) != detected_value_column ||
              std::find(std::next(named), header_row.end(), token) != header_row.end())) {
             return unexpected(CsvReadError{
-                "Column '" + token + "' names a header and a position. Use --column name:" +
-                token + " for a unique header or --column index:" + token + " for the position."});
+                "Column '" + token + "' names a header and a position. Use --column name:" + token +
+                " for a unique header or --column index:" + token + " for the position."});
         }
     }
     if (options.value_column_name || detected_value_column == automatic) {
@@ -274,9 +275,9 @@ CsvReader::read_from_string(std::string_view csv_content, const CsvReaderOptions
             }
             const auto& name = *options.value_column_name;
             if (std::count(header_row.begin(), header_row.end(), name) != 1) {
-                return unexpected(CsvReadError{"No unique column named '" + name +
-                                               "'. Available columns: " +
-                                               available_columns(header_row, std::max(max_columns, header_row.size()))});
+                return unexpected(CsvReadError{
+                    "No unique column named '" + name + "'. Available columns: " +
+                    available_columns(header_row, std::max(max_columns, header_row.size()))});
             }
             detected_value_column =
                 std::find(header_row.begin(), header_row.end(), name) - header_row.begin();
@@ -294,8 +295,8 @@ CsvReader::read_from_string(std::string_view csv_content, const CsvReaderOptions
                 }
             }
             if (detected_value_column == automatic) {
-                return unexpected(
-                    CsvReadError{"Could not auto-detect numeric column - no valid numeric data found"});
+                return unexpected(CsvReadError{
+                    "Could not auto-detect numeric column - no valid numeric data found"});
             }
         }
     }

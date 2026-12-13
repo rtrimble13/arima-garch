@@ -16,7 +16,8 @@ using ag::io::CsvWriterOptions;
 TEST(csv_preserves_legacy_auto_detection_when_safe_inference_is_not_requested) {
     CsvReaderOptions options;
     options.has_header = true;
-    const auto result = CsvReader::read_from_string("observation,return\n1,0.5\n2,-0.25\n", options);
+    const auto result =
+        CsvReader::read_from_string("observation,return\n1,0.5\n2,-0.25\n", options);
     REQUIRE(result.has_value());
     REQUIRE((*result)[0] == 1.0);
     REQUIRE((*result)[1] == 2.0);
@@ -50,7 +51,8 @@ TEST(csv_checks_for_a_header_that_conflicts_with_a_position) {
     REQUIRE(!conflict.has_value());
     REQUIRE(conflict.error().message.find("--column name:1") != std::string::npos);
 
-    const auto same_column = CsvReader::read_from_string("1,return\n0.5,1.25\n-0.25,-0.5\n", options);
+    const auto same_column =
+        CsvReader::read_from_string("1,return\n0.5,1.25\n-0.25,-0.5\n", options);
     REQUIRE(same_column.has_value());
     REQUIRE((*same_column)[0] == 0.5);
 }

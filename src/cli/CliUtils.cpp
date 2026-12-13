@@ -43,9 +43,9 @@ std::vector<double> loadData(const std::string& filepath, bool has_header,
         const auto digits = !value.empty() && (value.front() == '-' || value.front() == '+')
                                 ? value.substr(1)
                                 : value;
-        const bool numeric = !digits.empty() && std::all_of(digits.begin(), digits.end(), [](char c) {
-            return c >= '0' && c <= '9';
-        });
+        const bool numeric =
+            !digits.empty() &&
+            std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; });
         if (by_index || (!by_name && numeric)) {
             std::size_t index = 0;
             const char* end = value.data() + value.size();
