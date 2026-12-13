@@ -18,10 +18,13 @@
 
 namespace ag::cli {
 
-/// Read the data file, or fail with exit code 3.
-inline std::vector<double> readDataOrFail(const std::string& dataFile, bool has_header) {
+/// Read the data file, or fail with an input or usage error.
+inline std::vector<double> readDataOrFail(const std::string& dataFile, bool has_header,
+                                          const std::string& column) {
     try {
-        return loadData(dataFile, has_header);
+        return loadData(dataFile, has_header, column);
+    } catch (const std::invalid_argument& e) {
+        throw UsageError(e.what());
     } catch (const std::exception& e) {
         throw InputError(e.what());
     }
@@ -76,11 +79,13 @@ inline void saveModelOrFail(const std::string& outputFile,
 
 int handleFit(const std::string& dataFile, const std::string& arimaOrder,
               const std::string& garchOrder, const std::string& outputFile, bool no_header,
-              bool use_student_t, double student_t_df, unsigned int seed, bool timestamp);
+              bool use_student_t, double student_t_df, unsigned int seed, bool timestamp,
+              const std::string& column = {});
 
 int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int maxGarchP,
                  int maxGarchQ, const std::string& criterion, const std::string& outputFile,
-                 int topK, bool no_header, unsigned int seed, bool timestamp);
+                 int topK, bool no_header, unsigned int seed, bool timestamp,
+                 const std::string& column = {});
 
 int handleForecast(const std::string& modelFile, int horizon, const std::string& outputFile);
 
@@ -105,11 +110,13 @@ struct FilterRequest {
     std::optional<double> initial_variance;
     std::optional<double> initial_squared_residual;
     bool timestamp = false;
+    std::string column;  ///< --column ("" = infer)
 };
 
 int handleFilter(const FilterRequest& request);
 
 int handleDiagnostics(const std::string& modelFile, const std::string& dataFile,
-                      const std::string& outputFile, bool no_header);
+                      const std::string& outputFile, bool no_header,
+                      const std::string& column = {});
 
 }  // namespace ag::cli

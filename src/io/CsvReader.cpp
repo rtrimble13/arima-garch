@@ -107,6 +107,72 @@ std::string get_column_label(std::size_t col_index, bool has_header,
     return "column" + std::to_string(col_index + 1);
 }
 
+using CsvRows = std::vector<std::vector<std::string>>;
+
+bool has_numeric_value(const CsvRows& rows, std::size_t column) {
+    return std::any_of(rows.begin(), rows.end(), [column](const auto& row) {
+        if (column >= row.size()) {
+            return false;
+        }
+        const auto value = parse_double_optional(row[column]);
+        return value && value->has_value();
+    });
+}
+
+bool is_observation_sequence(const CsvRows& rows, std::size_t column) {
+    for (std::size_t idx = 0; idx < rows.size(); ++idx) {
+        if (column >= rows[idx].size()) {
+            return false;
+        }
+        const auto value = parse_double_optional(rows[idx][column]);
+        if (!value || !value->has_value() || **value != static_cast<double>(idx + 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string available_columns(const std::vector<std::string>& header, std::size_t count) {
+    std::ostringstream labels;
+    for (std::size_t col = 0; col < count; ++col) {
+        if (col != 0) {
+            labels << ", ";
+        }
+        labels << get_column_label(col, col < header.size() && !header[col].empty(), header);
+    }
+    return labels.str();
+}
+
+expected<std::size_t, CsvReadError> infer_value_column(
+    const CsvRows& rows, const std::vector<std::string>& header, std::size_t count) {
+    const std::string selection_help = " Available columns: " + available_columns(header, std::max(count, header.size())) +
+                                       ". Specify a value column explicitly.";
+    if (header.size() == 3 && header[0] == "observation" && header[1] == "return" &&
+        header[2] == "volatility") {
+        if (is_observation_sequence(rows, 1)) {
+            return unexpected(CsvReadError{"The return column looks like an observation counter." +
+                                           selection_help});
+        }
+        return std::size_t{1};
+    }
+
+    std::optional<std::size_t> candidate;
+    for (std::size_t col = 0; col < count; ++col) {
+        if ((col < header.size() && header[col] == "observation") ||
+            !has_numeric_value(rows, col) || is_observation_sequence(rows, col)) {
+            continue;
+        }
+        if (candidate) {
+            return unexpected(CsvReadError{"Multiple possible value columns." + selection_help});
+        }
+        candidate = col;
+    }
+    if (!candidate) {
+        return unexpected(CsvReadError{"No unambiguous numeric value column." + selection_help});
+    }
+    return *candidate;
+}
+
 }  // namespace
 
 expected<data::TimeSeries, CsvReadError> CsvReader::read(const std::filesystem::path& filepath,
@@ -181,41 +247,44 @@ CsvReader::read_from_string(std::string_view csv_content, const CsvReaderOptions
         return unexpected(CsvReadError{"No valid data found in CSV"});
     }
 
-    // Determine which column to use
+    constexpr auto automatic = std::numeric_limits<std::size_t>::max();
     std::size_t detected_value_column = options.value_column;
-    bool need_auto_detect = (options.value_column == std::numeric_limits<std::size_t>::max());
-
-    if (need_auto_detect) {
-        // Auto-detect: find first column that has at least one valid numeric value
-        detected_value_column = std::numeric_limits<std::size_t>::max();
-
-        // Determine max columns across all rows
+    if (options.value_column_name || detected_value_column == automatic) {
         std::size_t max_columns = 0;
         for (const auto& row : all_rows) {
             max_columns = std::max(max_columns, row.size());
         }
-
-        // Try each column
-        for (std::size_t col = 0; col < max_columns; ++col) {
-            bool found_valid = false;
-            for (const auto& row : all_rows) {
-                if (col < row.size()) {
-                    auto test_result = parse_double_optional(row[col]);
-                    if (test_result && test_result->has_value()) {
-                        found_valid = true;
-                        break;
-                    }
+        if (options.value_column_name) {
+            if (!options.has_header || options.value_column_name->empty() ||
+                detected_value_column != automatic) {
+                return unexpected(CsvReadError{
+                    "Select a nonempty value column name with a header and without an index."});
+            }
+            const auto& name = *options.value_column_name;
+            if (std::count(header_row.begin(), header_row.end(), name) != 1) {
+                return unexpected(CsvReadError{"No unique column named '" + name +
+                                               "'. Available columns: " +
+                                               available_columns(header_row, std::max(max_columns, header_row.size()))});
+            }
+            detected_value_column =
+                std::find(header_row.begin(), header_row.end(), name) - header_row.begin();
+        } else if (options.require_unambiguous_column) {
+            auto selected = infer_value_column(all_rows, header_row, max_columns);
+            if (!selected) {
+                return unexpected(selected.error());
+            }
+            detected_value_column = *selected;
+        } else {
+            for (std::size_t col = 0; col < max_columns; ++col) {
+                if (has_numeric_value(all_rows, col)) {
+                    detected_value_column = col;
+                    break;
                 }
             }
-            if (found_valid) {
-                detected_value_column = col;
-                break;
+            if (detected_value_column == automatic) {
+                return unexpected(
+                    CsvReadError{"Could not auto-detect numeric column - no valid numeric data found"});
             }
-        }
-
-        if (detected_value_column == std::numeric_limits<std::size_t>::max()) {
-            return unexpected(
-                CsvReadError{"Could not auto-detect numeric column - no valid numeric data found"});
         }
     }
 

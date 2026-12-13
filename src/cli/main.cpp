@@ -40,6 +40,18 @@ const std::string kTimestampHelp =
 const std::string kSeedHelp = "Seed of the optimizer's random restarts, a positive integer "
                               "(default: 42). Recorded in the model file.";
 
+void addColumnOption(CLI::App* command, std::string& column) {
+    const CLI::Validator nonempty(
+        [](std::string& value) -> std::string {
+            return value.empty() ? "give a column name or a 1-based index" : "";
+        },
+        "NAME|INDEX", "Column");
+    command->add_option("--column", column, "Value column by header name or 1-based index")
+        ->type_name("NAME|INDEX")
+        ->check(nonempty);
+}
+
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -55,6 +67,7 @@ int main(int argc, char* argv[]) {
     // ----- fit -----
     auto* fit = app.add_subcommand("fit", "Fit ARIMA-GARCH model to time series data");
     std::string fit_data_file;
+    std::string fit_column;
     std::string fit_arima_order;
     std::string fit_garch_order;
     std::string fit_output_file;
@@ -64,11 +77,12 @@ int main(int argc, char* argv[]) {
     bool fit_timestamp = false;
 
     fit->add_option("-d,--data", fit_data_file,
-                    "Input data file (CSV format, auto-detects first numeric column)")
+                    "Input data file (CSV format)")
         ->required();
     fit->add_option("-a,--arima", fit_arima_order, "ARIMA order as p,d,q (e.g., 1,1,1)");
     fit->add_option("-g,--garch", fit_garch_order, "GARCH order as p,q (e.g., 1,1)");
     fit->add_option("-o,--output,--out", fit_output_file, "Output model file (JSON format)");
+    addColumnOption(fit, fit_column);
     fit->add_flag("--no-header", fit_no_header,
                   "CSV file has no header row (default: expect header)");
     fit->add_option("--t-dist", fit_student_t_df,
@@ -81,12 +95,13 @@ int main(int argc, char* argv[]) {
         const double df = use_student_t ? fit_student_t_df : 2.0;
         exit_code =
             ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order, fit_output_file,
-                               fit_no_header, use_student_t, df, fit_seed, fit_timestamp);
+                               fit_no_header, use_student_t, df, fit_seed, fit_timestamp, fit_column);
     });
 
     // ----- select -----
     auto* select = app.add_subcommand("select", "Automatic model selection from candidate grid");
     std::string select_data_file;
+    std::string select_column;
     int select_max_p = 2;
     int select_max_d = 1;
     int select_max_q = 2;
@@ -101,7 +116,7 @@ int main(int argc, char* argv[]) {
 
     select
         ->add_option("-d,--data", select_data_file,
-                     "Input data file (CSV format, auto-detects first numeric column)")
+                     "Input data file (CSV format)")
         ->required();
     select->add_option("--max-p", select_max_p, "Maximum ARIMA AR order (default: 2)");
     select->add_option("--max-d", select_max_d, "Maximum ARIMA differencing order (default: 1)");
@@ -113,6 +128,7 @@ int main(int argc, char* argv[]) {
     select->add_option("-o,--output,--out", select_output_file, "Output model file (JSON format)");
     select->add_option("--top-k", select_top_k,
                        "Display top K models in ranking table (default: 0, disabled)");
+    addColumnOption(select, select_column);
     select->add_flag("--no-header", select_no_header,
                      "CSV file has no header row (default: expect header)");
     select->add_option("--seed", select_seed, kSeedHelp)->check(kFitSeed);
@@ -121,7 +137,7 @@ int main(int argc, char* argv[]) {
         exit_code = ag::cli::handleSelect(select_data_file, select_max_p, select_max_d,
                                           select_max_q, select_max_garch_p, select_max_garch_q,
                                           select_criterion, select_output_file, select_top_k,
-                                          select_no_header, select_seed, select_timestamp);
+                                          select_no_header, select_seed, select_timestamp, select_column);
     });
 
     // ----- forecast -----
@@ -217,7 +233,7 @@ int main(int argc, char* argv[]) {
         ->required();
     filter
         ->add_option("-d,--data", filter_request.data_file,
-                     "Observations to apply (CSV format, auto-detects first numeric column)")
+                     "Observations to apply (CSV format)")
         ->required();
     filter->add_option("-o,--output,--out", filter_request.output_model_file,
                        "Write the updated model (state after the last observation) to this file");
@@ -245,6 +261,7 @@ int main(int argc, char* argv[]) {
                      "Start the recursion from this pre-sample squared residual instead of the "
                      "model's saved state")
         ->check(CLI::NonNegativeNumber);
+    addColumnOption(filter, filter_request.column);
     filter->add_flag("--no-header", filter_request.no_header,
                      "CSV file has no header row (default: expect header)");
     filter->add_flag("--timestamp", filter_request.timestamp, kTimestampHelp);
@@ -263,6 +280,7 @@ int main(int argc, char* argv[]) {
     auto* diagnostics = app.add_subcommand("diagnostics", "Run diagnostic tests on fitted model");
     std::string diag_model_file;
     std::string diag_data_file;
+    std::string diag_column;
     std::string diag_output_file;
     bool diag_no_header = false;
 
@@ -270,15 +288,16 @@ int main(int argc, char* argv[]) {
         ->required();
     diagnostics
         ->add_option("-d,--data", diag_data_file,
-                     "Input data file (CSV format, auto-detects first numeric column)")
+                     "Input data file (CSV format)")
         ->required();
     diagnostics->add_option("-o,--output,--out", diag_output_file,
                             "Output diagnostics file (JSON format)");
+    addColumnOption(diagnostics, diag_column);
     diagnostics->add_flag("--no-header", diag_no_header,
                           "CSV file has no header row (default: expect header)");
     diagnostics->callback([&]() {
         exit_code = ag::cli::handleDiagnostics(diag_model_file, diag_data_file, diag_output_file,
-                                               diag_no_header);
+                                               diag_no_header, diag_column);
     });
 
     try {

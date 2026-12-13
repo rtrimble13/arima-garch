@@ -34,13 +34,16 @@ std::tuple<int, int> parseGarchOrder(const std::string& order);
 /**
  * @brief Load time series data from CSV file
  *
- * Automatically detects the first numeric column in the CSV file.
+ * Selects a column by exact name or 1-based index, or safely infers it.
  *
  * @param filepath Path to CSV file
  * @param has_header Whether the CSV file has a header row
+ * @param column Column name or 1-based index, or empty to infer
  * @return Vector of time series values
- * @throws std::runtime_error if file cannot be read
+ * @throws std::invalid_argument if the column selector is invalid
+ * @throws std::runtime_error if the file or selected column cannot be read
  */
-std::vector<double> loadData(const std::string& filepath, bool has_header = true);
+std::vector<double> loadData(const std::string& filepath, bool has_header = true,
+                             const std::string& column = {});
 
 }  // namespace ag::cli

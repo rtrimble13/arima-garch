@@ -38,7 +38,7 @@ Or without header:
 
 #### Multi-Column Format
 
-When multiple columns are present, the **first column after any date/time column** is used as the time series data. Other columns are ignored by the CLI.
+For multi-column CSV files, the CLI skips observation counters and infers a unique numeric measurement column, or asks for an explicit choice. See [CLI input data](cli.md#input-data-csv) for the simulation format and the `--column` option.
 
 ```csv
 Date,Value,Volume
@@ -47,7 +47,7 @@ Date,Value,Volume
 2024-01-03,0.0201,1100
 ```
 
-The CLI will automatically use the first numeric column (in this case, "Value").
+The CLI automatically uses "Value" here because it is the only numeric measurement column.
 
 ```csv
 returns,volatility,other

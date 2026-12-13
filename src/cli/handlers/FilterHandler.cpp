@@ -46,7 +46,7 @@ int handleFilter(const FilterRequest& request) {
         const auto& spec = model.getSpec();
 
         fmt::print("Loading data from {}...\n", request.data_file);
-        const auto data = readDataOrFail(request.data_file, !request.no_header);
+        const auto data = readDataOrFail(request.data_file, !request.no_header, request.column);
         fmt::print("Loaded {} observations\n", data.size());
 
         ag::api::FilterOptions options;
