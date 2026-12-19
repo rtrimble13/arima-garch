@@ -87,8 +87,12 @@ void GarchState::restore(const std::vector<double>& variance_history,
 
 double GarchState::computeSampleVariance(const double* residuals, std::size_t size) const {
     if (size < 2) {
-        // Return a small positive value if insufficient data
-        return 1.0;
+        // A sample variance needs at least two residuals. Returning a
+        // placeholder here once gave ARIMA-only models a variance of 1.0 that
+        // no fit had estimated (issue #180).
+        throw std::invalid_argument(
+            "GarchState: cannot compute a sample variance from fewer than 2 residuals (got " +
+            std::to_string(size) + "); supply a positive unconditional variance instead");
     }
 
     // Compute mean

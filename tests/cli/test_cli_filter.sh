@@ -70,8 +70,16 @@ cat >arima-only.json <<'JSON'
   }
 }
 JSON
-expect_failure 2 "a model without a GARCH component" \
+expect_failure 3 "an ARIMA-only model file without its variance (omega 0)" \
     filter -m arima-only.json -d all.csv --normal
+sed 's/"omega": 0.0/"omega": 0.5/' arima-only.json >arima-only-var.json
+expect_success "an ARIMA-only model filters with its variance" \
+    filter -m arima-only-var.json -d all.csv --normal --out-series arima-only.csv
+check "the ARIMA-only filter's variance is omega at every step" \
+    awk -F, 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "variance") c = i; next }
+             $c != 0.5 { bad = 1 } END { exit bad || !c }' arima-only.csv
+expect_failure 2 "an initial variance for an ARIMA-only model" \
+    filter -m arima-only-var.json -d all.csv --normal --initial-variance 1
 expect_failure 3 "a missing model file" filter -m no-such.json -d all.csv --normal
 expect_failure 3 "a missing data file" filter -m model.json -d no-such.csv --normal
 expect_failure 5 "a series file that cannot be written" \

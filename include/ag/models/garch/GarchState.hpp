@@ -36,6 +36,7 @@ public:
      * @param size Number of residuals
      * @param unconditional_variance Optional unconditional variance for initialization.
      *                                If not provided or <= 0, uses sample variance of residuals.
+     * @throws std::invalid_argument if the sample variance is needed and size < 2
      */
     void initialize(const double* residuals, std::size_t size, double unconditional_variance = 0.0);
 
@@ -111,6 +112,7 @@ private:
      * @param residuals Pointer to residual series
      * @param size Number of residuals
      * @return Sample variance
+     * @throws std::invalid_argument if size < 2
      */
     [[nodiscard]] double computeSampleVariance(const double* residuals, std::size_t size) const;
 };

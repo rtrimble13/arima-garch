@@ -1,4 +1,5 @@
 #include "ag/api/Engine.hpp"
+#include "ag/diagnostics/Residuals.hpp"
 #include "ag/io/Json.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/selection/CandidateGrid.hpp"
@@ -9,6 +10,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <random>
 #include <string>
 
 #include "test_framework.hpp"
@@ -484,6 +486,69 @@ TEST(engine_fit_arima_101_no_garch) {
     REQUIRE(fitted_spec.garchSpec.p == 0);
     REQUIRE(fitted_spec.garchSpec.q == 0);
     REQUIRE(fitted_spec.garchSpec.isNull());
+}
+
+// An ARIMA-only model forecasts, simulates and reloads with the residual
+// variance its fit used, sum(eps^2) / m, not the 1e-10 floor or a placeholder
+// (issue #180). d = 1, so m = n - 1.
+TEST(engine_arima_only_keeps_its_residual_variance) {
+    std::vector<double> data(300);
+    std::mt19937 gen(180);
+    std::normal_distribution<> dist(0.0, 0.47);
+    double level = 10.0;
+    double prev = 0.0;
+    for (auto& y : data) {
+        prev = 0.4 * prev + dist(gen);
+        level += prev;
+        y = level;
+    }
+
+    const ArimaGarchSpec spec(1, 1, 0, 0, 0);
+    Engine engine;
+    auto fit = engine.fit(data, spec, false);
+    REQUIRE(fit.has_value());
+    const auto& model = *fit->model;
+
+    ArimaGarchParameters params(spec);
+    params.arima_params = model.getArimaParams();
+    params.garch_params = model.getGarchParams();
+    const auto residuals =
+        ag::diagnostics::computeResiduals(spec, params, data.data(), data.size());
+    REQUIRE(residuals.eps_t.size() == data.size() - 1);
+    double sum_sq = 0.0;
+    for (double e : residuals.eps_t) {
+        sum_sq += e * e;
+    }
+    const double expected = sum_sq / static_cast<double>(residuals.eps_t.size());
+    REQUIRE(expected > 0.1);  // far from the 1e-10 floor and from 1.0
+
+    REQUIRE_APPROX(model.getGarchParams().omega, expected, 1e-12 * expected);
+    REQUIRE_APPROX(model.getGarchState().getInitialVariance(), expected, 1e-12 * expected);
+
+    auto forecast = engine.forecast(model, 5);
+    REQUIRE(forecast.has_value());
+    for (double v : forecast->variance_forecasts) {
+        REQUIRE_APPROX(v, expected, 1e-12 * expected);
+    }
+
+    // The saved model carries it, and the reloaded model forecasts with it.
+    const auto path = std::filesystem::temp_directory_path() / "ag_test_arima_only_variance.json";
+    REQUIRE(ag::io::JsonWriter::saveModel(path, model).has_value());
+    auto loaded = ag::io::JsonReader::loadModel(path);
+    std::filesystem::remove(path);
+    REQUIRE(loaded.has_value());
+    auto reloaded_forecast = engine.forecast(*loaded, 5);
+    REQUIRE(reloaded_forecast.has_value());
+    for (double v : reloaded_forecast->variance_forecasts) {
+        REQUIRE_APPROX(v, expected, 1e-12 * expected);
+    }
+
+    // Simulation from the fitted parameters uses the same variance.
+    auto sim = engine.simulate(spec, params, 20, 7);
+    REQUIRE(sim.has_value());
+    for (double vol : sim->volatilities) {
+        REQUIRE_APPROX(vol, std::sqrt(expected), 1e-12);
+    }
 }
 
 TEST(engine_fit_ar_100_no_garch) {

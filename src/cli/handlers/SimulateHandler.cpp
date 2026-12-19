@@ -25,7 +25,9 @@ int handleSimulate(const std::string& arimaOrder, const std::string& garchOrder,
             params.arima_params.ar_coef[0] = 0.5;
         if (q > 0)
             params.arima_params.ma_coef[0] = 0.3;
-        params.garch_params.omega = 0.01;
+        // An ARIMA-only model's omega is its constant variance; simulate
+        // ARIMA-only paths with unit-variance innovations.
+        params.garch_params.omega = spec.garchSpec.isNull() ? 1.0 : 0.01;
         if (P > 0)
             params.garch_params.alpha_coef[0] = 0.1;
         if (Q > 0)
