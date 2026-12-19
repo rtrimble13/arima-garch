@@ -2,10 +2,11 @@
 // what `ag` writes reads back as the same double, bit for bit. The CLI
 // handlers are called directly (they are built as the ag_cli library) and
 // their files compared with the values computed in memory. CsvWriter's
-// default is tested in test_io_csv.cpp (its header cannot be included with
-// Json.hpp: both define ag::io::Success).
+// default is tested in test_io_csv.cpp. This file includes both CsvWriter.hpp
+// and Json.hpp, which share one ag::io::Success (issue #183).
 
 #include "ag/api/Engine.hpp"
+#include "ag/io/CsvWriter.hpp"
 #include "ag/io/Json.hpp"
 #include "ag/io/NumberFormat.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
@@ -21,6 +22,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "Handlers.hpp"
@@ -237,6 +239,26 @@ TEST(model_file_round_trips_extreme_doubles) {
     nlohmann::json j = values;
     const auto parsed = nlohmann::json::parse(j.dump()).get<std::vector<double>>();
     REQUIRE(sameBits(parsed, values));
+}
+
+TEST(csv_and_json_writers_share_one_success_type) {
+    // Both writers report success with the same ag::io::Success (issue #183).
+    static_assert(std::is_same_v<decltype(ag::io::CsvWriter::write(
+                                     std::filesystem::path{}, ag::data::TimeSeries{}))::value_type,
+                                 ag::io::Success>);
+    static_assert(std::is_same_v<decltype(ag::io::JsonWriter::writeToFile(
+                                     std::filesystem::path{}, nlohmann::json{}))::value_type,
+                                 ag::io::Success>);
+
+    const ag::data::TimeSeries ts{1.0 / 3.0, -2.0 / 7.0};
+    const auto csvPath = tempPath("ag_test_shared_success.csv");
+    const auto jsonPath = tempPath("ag_test_shared_success.json");
+    const auto csvWritten = ag::io::CsvWriter::write(csvPath, ts);
+    const auto jsonWritten = ag::io::JsonWriter::writeToFile(jsonPath, nlohmann::json{{"a", 1}});
+    REQUIRE(csvWritten.has_value());
+    REQUIRE(jsonWritten.has_value());
+    std::filesystem::remove(csvPath);
+    std::filesystem::remove(jsonPath);
 }
 
 int main() {
