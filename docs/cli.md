@@ -272,7 +272,7 @@ ag diagnostics -m best_model.json -d returns.csv -o diagnostics.json
 
 **Output:**
 - Ljung-Box test results for standardized residuals
-- Ljung-Box test results for squared residuals
+- Ljung-Box test results for squared standardized residuals (Li–Mak)
 - Jarque-Bera test results (normality test)
 - Optional JSON file with detailed test statistics
 

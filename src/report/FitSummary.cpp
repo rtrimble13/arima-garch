@@ -215,9 +215,10 @@ std::string generateTextReport(const FitSummary& summary) {
         report += "\n";
 
         // Ljung-Box test on residuals
-        report += fmt::format("   {}.1 Ljung-Box Test on Residuals ({})\n", diag_section_num,
-                              diag.ljung_box_method);
-        report += "       Tests for autocorrelation in conditional mean residuals.\n";
+        report += fmt::format("   {}.1 Ljung-Box Test on Standardized Residuals ({})\n",
+                              diag_section_num, diag.ljung_box_method);
+        report += "       Tests for autocorrelation left by the mean equation, on\n";
+        report += "       z_t = eps_t / sqrt(h_t). DOF = lags - (p + q).\n";
         report += fmt::format("       Lags:           {}\n", diag.ljung_box_residuals.lags);
         report += fmt::format("       DOF:            {}\n", diag.ljung_box_residuals.dof);
         report +=
@@ -231,9 +232,10 @@ std::string generateTextReport(const FitSummary& summary) {
         report += "\n";
 
         // Ljung-Box test on squared residuals
-        report += fmt::format("   {}.2 Ljung-Box Test on Squared Residuals ({})\n",
+        report += fmt::format("   {}.2 Ljung-Box Test on Squared Standardized Residuals ({})\n",
                               diag_section_num, diag.ljung_box_method);
-        report += "       Tests for remaining ARCH effects (volatility clustering).\n";
+        report += "       Tests for ARCH effects the variance equation left (Li-Mak),\n";
+        report += "       on z_t^2. DOF = lags - (P + Q).\n";
         report += fmt::format("       Lags:           {}\n", diag.ljung_box_squared.lags);
         report += fmt::format("       DOF:            {}\n", diag.ljung_box_squared.dof);
         report += fmt::format("       Statistic:      {:.4f}\n", diag.ljung_box_squared.statistic);

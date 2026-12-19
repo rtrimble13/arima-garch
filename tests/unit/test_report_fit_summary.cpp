@@ -230,8 +230,8 @@ TEST(generate_text_report_with_diagnostics) {
 
     // Verify diagnostic section appears
     REQUIRE(report.find("Diagnostic Tests") != std::string::npos);
-    REQUIRE(report.find("Ljung-Box Test on Residuals") != std::string::npos);
-    REQUIRE(report.find("Ljung-Box Test on Squared Residuals") != std::string::npos);
+    REQUIRE(report.find("Ljung-Box Test on Standardized Residuals") != std::string::npos);
+    REQUIRE(report.find("Ljung-Box Test on Squared Standardized Residuals") != std::string::npos);
     REQUIRE(report.find("Jarque-Bera Test for Normality") != std::string::npos);
 
     // Verify diagnostic values appear
@@ -528,8 +528,9 @@ TEST(generate_text_report_with_both_distribution_and_diagnostics) {
     REQUIRE(report.find("7. Diagnostic Tests") != std::string::npos);
 
     // Verify diagnostic subsection numbering is correct
-    REQUIRE(report.find("7.1 Ljung-Box Test on Residuals") != std::string::npos);
-    REQUIRE(report.find("7.2 Ljung-Box Test on Squared Residuals") != std::string::npos);
+    REQUIRE(report.find("7.1 Ljung-Box Test on Standardized Residuals") != std::string::npos);
+    REQUIRE(report.find("7.2 Ljung-Box Test on Squared Standardized Residuals") !=
+            std::string::npos);
     REQUIRE(report.find("7.3 Jarque-Bera Test for Normality") != std::string::npos);
 }
 
@@ -598,8 +599,10 @@ TEST(generate_text_report_with_bootstrap_method) {
     REQUIRE(report.find("Student-t Degrees of Freedom: 6.00") != std::string::npos);
 
     // Verify test titles include method
-    REQUIRE(report.find("Ljung-Box Test on Residuals (bootstrap)") != std::string::npos);
-    REQUIRE(report.find("Ljung-Box Test on Squared Residuals (bootstrap)") != std::string::npos);
+    REQUIRE(report.find("Ljung-Box Test on Standardized Residuals (bootstrap)") !=
+            std::string::npos);
+    REQUIRE(report.find("Ljung-Box Test on Squared Standardized Residuals (bootstrap)") !=
+            std::string::npos);
     REQUIRE(report.find("Augmented Dickey-Fuller Test (bootstrap)") != std::string::npos);
 
     // Verify Student-t specific Jarque-Bera interpretation
@@ -668,8 +671,10 @@ TEST(generate_text_report_with_asymptotic_method) {
     REQUIRE(report.find("MacKinnon for ADF") != std::string::npos);
 
     // Verify test titles include method
-    REQUIRE(report.find("Ljung-Box Test on Residuals (asymptotic)") != std::string::npos);
-    REQUIRE(report.find("Ljung-Box Test on Squared Residuals (asymptotic)") != std::string::npos);
+    REQUIRE(report.find("Ljung-Box Test on Standardized Residuals (asymptotic)") !=
+            std::string::npos);
+    REQUIRE(report.find("Ljung-Box Test on Squared Standardized Residuals (asymptotic)") !=
+            std::string::npos);
     REQUIRE(report.find("Augmented Dickey-Fuller Test (asymptotic)") != std::string::npos);
 
     // Verify Normal distribution Jarque-Bera interpretation (not Student-t specific)

@@ -18,13 +18,14 @@ namespace ag::diagnostics {
  * This structure contains the results of several standard diagnostic tests
  * that are commonly used to assess the adequacy of a fitted ARIMA-GARCH model:
  *
- * - Ljung-Box test on residuals: Tests for remaining autocorrelation in the
- *   conditional mean residuals. A well-specified model should have residuals
- *   that are approximately white noise (high p-value).
+ * - Ljung-Box test on standardized residuals z_t = eps_t / sqrt(h_t): tests
+ *   for autocorrelation left by the mean equation, with dof = lags - (p + q).
+ *   A well-specified model gives white-noise z_t (high p-value).
  *
- * - Ljung-Box test on squared residuals: Tests for remaining ARCH effects
- *   (autocorrelation in volatility). A well-specified GARCH model should
- *   have squared residuals that are approximately white noise (high p-value).
+ * - Ljung-Box test on squared standardized residuals z_t^2 (Li-Mak): tests
+ *   for ARCH effects the variance equation left, with dof = lags - (P + Q).
+ *   A test on the raw eps_t^2 would reject a correctly specified GARCH model,
+ *   since eps_t is heteroskedastic by construction (issue #170).
  *
  * - Jarque-Bera test: Tests whether standardized residuals follow a normal
  *   distribution. Many financial time series have heavy-tailed distributions,
@@ -35,17 +36,17 @@ namespace ag::diagnostics {
  */
 struct DiagnosticReport {
     /**
-     * @brief Ljung-Box test result for raw residuals.
+     * @brief Ljung-Box test result for the standardized residuals z_t.
      *
-     * Tests for autocorrelation in the conditional mean residuals.
+     * Tests for autocorrelation left by the conditional mean, dof = lags - (p + q).
      * High p-value (e.g., > 0.05) suggests residuals are white noise (good).
      */
     stats::LjungBoxResult ljung_box_residuals;
 
     /**
-     * @brief Ljung-Box test result for squared residuals.
+     * @brief Ljung-Box test result for the squared standardized residuals z_t^2.
      *
-     * Tests for remaining ARCH effects (autocorrelation in squared residuals).
+     * Tests for remaining ARCH effects (Li-Mak), dof = lags - (P + Q).
      * High p-value (e.g., > 0.05) suggests no remaining volatility clustering (good).
      */
     stats::LjungBoxResult ljung_box_squared;
