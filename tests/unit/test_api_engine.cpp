@@ -3,6 +3,7 @@
 #include "ag/estimation/FitDriver.hpp"
 #include "ag/io/Json.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
+#include "ag/report/FitSummary.hpp"
 #include "ag/selection/CandidateGrid.hpp"
 #include "ag/simulation/ArimaGarchSimulator.hpp"
 
@@ -677,6 +678,45 @@ TEST(engine_fit_fails_when_likelihood_not_finite_at_start) {
                                           ag::estimation::FitOptions{});
     REQUIRE(outcome.has_value());
     REQUIRE(!outcome->converged);
+}
+
+// Skipping diagnostics changes nothing in the fit, and the report says the
+// tests were not run rather than showing them as passed (issue #168).
+TEST(engine_fit_without_diagnostics_gives_identical_parameters) {
+    ArimaGarchSpec spec(1, 0, 0, 1, 1);
+    ArimaGarchParameters params(spec);
+    params.arima_params.ar_coef[0] = 0.3;
+    params.garch_params.omega = 0.05;
+    params.garch_params.alpha_coef[0] = 0.1;
+    params.garch_params.beta_coef[0] = 0.85;
+    const auto data = ArimaGarchSimulator(spec, params).simulate(400, 168).returns;
+
+    Engine engine;
+    for (const bool student_t : {false, true}) {
+        auto with = engine.fit(data, spec, true, student_t, 6.0);
+        auto without = engine.fit(data, spec, false, student_t, 6.0);
+        REQUIRE(with.has_value());
+        REQUIRE(without.has_value());
+
+        const auto& a = with->model->getArimaParams();
+        const auto& b = without->model->getArimaParams();
+        const auto& ga = with->model->getGarchParams();
+        const auto& gb = without->model->getGarchParams();
+        REQUIRE(a.intercept == b.intercept);
+        REQUIRE(a.ar_coef == b.ar_coef);
+        REQUIRE(ga.omega == gb.omega);
+        REQUIRE(ga.alpha_coef == gb.alpha_coef);
+        REQUIRE(ga.beta_coef == gb.beta_coef);
+        REQUIRE(with->summary.neg_log_likelihood == without->summary.neg_log_likelihood);
+
+        REQUIRE(with->summary.diagnostics.has_value());
+        REQUIRE(!without->summary.diagnostics.has_value());
+        REQUIRE(!without->summary.distribution_comparison.has_value());
+        const std::string report = ag::report::generateTextReport(without->summary);
+        REQUIRE(report.find("NOT RUN") != std::string::npos);
+        REQUIRE(report.find("Ljung-Box") == std::string::npos);
+        REQUIRE(ag::report::generateTextReport(with->summary).find("NOT RUN") == std::string::npos);
+    }
 }
 
 int main() {

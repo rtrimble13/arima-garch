@@ -127,6 +127,7 @@ expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
         summary.bic = selection::computeBIC(log_lik, k, n);
 
         // Step 9: Compute diagnostics if requested
+        summary.diagnostics_requested = compute_diagnostics;
         if (compute_diagnostics) {
             std::size_t ljung_box_lags = std::min(static_cast<std::size_t>(10), n / 5);
             ljung_box_lags = std::max(ljung_box_lags, k + 1);

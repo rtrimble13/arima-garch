@@ -176,6 +176,15 @@ struct FitSummary {
     std::optional<ag::diagnostics::DiagnosticReport> diagnostics;
 
     /**
+     * @brief Whether the caller asked for diagnostics and the distribution
+     * comparison (Engine::fit's compute_diagnostics).
+     *
+     * When false, the report says the tests were not run, so an absent
+     * diagnostics section never reads as a clean bill of health (issue #168).
+     */
+    bool diagnostics_requested = true;
+
+    /**
      * @brief Optional distribution comparison results.
      *
      * If the model was fitted with both Normal and Student-T distributions,

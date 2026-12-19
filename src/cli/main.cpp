@@ -97,6 +97,7 @@ int main(int argc, char* argv[]) {
     double fit_student_t_df = 0.0;
     unsigned int fit_seed = ag::estimation::kDefaultFitSeed;
     bool fit_timestamp = false;
+    bool fit_no_diagnostics = false;
 
     fit->add_option("-d,--data", fit_data_file, "Input data file (CSV format)")->required();
     fit->add_option("-a,--arima", fit_arima_order, "ARIMA order as p,d,q (e.g., 1,1,1)");
@@ -108,12 +109,15 @@ int main(int argc, char* argv[]) {
     fit->add_option("--t-dist", fit_student_t_df, kStudentTHelp)->check(kStudentTDf);
     fit->add_option("--seed", fit_seed, kSeedHelp)->check(kFitSeed);
     fit->add_flag("--timestamp", fit_timestamp, kTimestampHelp);
+    fit->add_flag("--no-diagnostics", fit_no_diagnostics,
+                  "Skip the residual diagnostics and the distribution comparison (the fitted "
+                  "parameters are the same; saves the bootstrap's cost under Student-t)");
     fit->callback([&]() {
         const bool use_student_t = fit->count("--t-dist") > 0;
         const double df = use_student_t ? fit_student_t_df : 2.0;
         exit_code = ag::cli::handleFit(fit_data_file, fit_arima_order, fit_garch_order,
                                        fit_output_file, fit_no_header, use_student_t, df, fit_seed,
-                                       fit_timestamp, fit_column);
+                                       fit_timestamp, fit_column, fit_no_diagnostics);
     });
 
     // ----- select -----
