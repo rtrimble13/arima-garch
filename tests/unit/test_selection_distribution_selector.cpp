@@ -1,3 +1,4 @@
+#include "ag/diagnostics/Residuals.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 #include "ag/selection/DistributionSelector.hpp"
@@ -5,6 +6,7 @@
 
 #include <cmath>
 #include <numbers>
+#include <stdexcept>
 #include <vector>
 
 #include "test_framework.hpp"
@@ -411,6 +413,62 @@ TEST(compare_distributions_parameter_count) {
 
     // BIC improvements should be different due to different parameter counts
     REQUIRE(result1.bic_improvement != result2.bic_improvement);
+}
+
+// With d = 1 the likelihoods and BICs count the m = n - d standardized
+// residuals, not the n observations before differencing (issue #181).
+TEST(compare_distributions_counts_residuals_after_differencing) {
+    ArimaGarchSpec spec(1, 1, 0, 1, 1);
+
+    ArimaGarchParameters params(spec);
+    params.arima_params.intercept = 0.0;
+    params.arima_params.ar_coef = {0.3};
+    params.garch_params.omega = 0.1;
+    params.garch_params.alpha_coef = {0.1};
+    params.garch_params.beta_coef = {0.8};
+
+    ArimaGarchSimulator sim(spec, params);
+    const std::vector<double> data = sim.simulate(200, 7).returns;
+
+    const auto residuals =
+        ag::diagnostics::computeResiduals(spec, params, data.data(), data.size());
+    const std::size_t m = residuals.std_eps_t.size();
+    REQUIRE(m == data.size() - 1);
+
+    DistributionTestResult result = compareDistributions(spec, params, data.data(), data.size());
+
+    // Normal log-likelihood: -m/2 log(2 pi) - 1/2 sum z^2 over the m residuals.
+    double expected_normal_ll = -0.5 * static_cast<double>(m) * std::log(2.0 * std::numbers::pi);
+    for (double z : residuals.std_eps_t) {
+        expected_normal_ll -= 0.5 * z * z;
+    }
+    REQUIRE_APPROX(result.normal_ll, expected_normal_ll, 1e-9);
+
+    // BIC uses log(m), the count the fit uses.
+    const int k_normal = spec.totalParamCount();
+    const int k_student_t = k_normal + 1;
+    const double log_m = std::log(static_cast<double>(m));
+    const double expected_bic_improvement = (-2.0 * result.normal_ll + k_normal * log_m) -
+                                            (-2.0 * result.student_t_ll + k_student_t * log_m);
+    REQUIRE_APPROX(result.bic_improvement, expected_bic_improvement, 1e-9);
+}
+
+// A series no longer than d leaves no residual to score.
+TEST(compare_distributions_rejects_size_not_above_d) {
+    ArimaGarchSpec spec(0, 1, 0, 1, 1);
+    ArimaGarchParameters params(spec);
+    params.garch_params.omega = 0.1;
+    params.garch_params.alpha_coef = {0.1};
+    params.garch_params.beta_coef = {0.8};
+
+    const std::vector<double> data = {1.0};
+    bool threw = false;
+    try {
+        (void)compareDistributions(spec, params, data.data(), data.size());
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    REQUIRE(threw);
 }
 
 int main() {
