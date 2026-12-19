@@ -113,8 +113,13 @@ compareDistributions(const ag::models::ArimaGarchSpec& spec,
     // Step 2: Estimate Student-t df
     double df = estimateStudentTDF(residuals.std_eps_t);
 
-    // Step 3: Compute log-likelihoods
-    double n = static_cast<double>(size);
+    // Step 3: Compute log-likelihoods. Both sums and both BICs run over the
+    // standardized residuals: m = size - d of them, since the first d
+    // observations only prime the differencing (issue #181).
+    if (residuals.std_eps_t.empty()) {
+        throw std::invalid_argument("Data size must exceed the differencing order");
+    }
+    const double n = static_cast<double>(residuals.std_eps_t.size());
 
     // Gaussian log-likelihood
     double normal_ll = -0.5 * n * std::log(2.0 * std::numbers::pi);

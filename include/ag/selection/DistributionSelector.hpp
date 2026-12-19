@@ -49,6 +49,11 @@ struct DistributionTestResult {
  * @param data Time series data
  * @param size Number of observations
  * @return DistributionTestResult with recommendation
+ * @throws std::invalid_argument if data is null or size <= d
+ *
+ * The log-likelihoods and BICs count the m = size - d standardized residuals,
+ * the observations the fit itself scores, not the size observations before
+ * differencing.
  */
 [[nodiscard]] DistributionTestResult
 compareDistributions(const ag::models::ArimaGarchSpec& spec,
