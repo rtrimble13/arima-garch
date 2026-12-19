@@ -357,8 +357,10 @@ specification and the parameters; nothing else is required:
 
 `garch.p` is the number of GARCH (β) terms and `garch.q` the number of ARCH (α) terms;
 `alpha_coef` has `q` entries and `beta_coef` `p`. With ARIMA(0,0,0) the mean is the
-constant `intercept` (0.0 for a zero-mean model). A model needs a GARCH component:
-an ARIMA-only model is refused (exit `2`). Write numbers with all their digits (for
+constant `intercept` (0.0 for a zero-mean model). An ARIMA-only model (`garch.p` and
+`garch.q` both 0) filters with its constant variance `omega`, which `ag fit` sets to the
+residual variance; it has no variance recursion, so `--initial-variance` and
+`--initial-sq-residual` are refused for it (exit `2`). Write numbers with all their digits (for
 example, Python's `repr`); JSON numbers are read back exactly.
 
 **Example:**

@@ -271,8 +271,29 @@ TEST(filter_refusals) {
     ArimaGarchSpec arima_only(1, 0, 0, 0, 0);
     ArimaGarchParameters arima_params(arima_only);
     arima_params.arima_params.ar_coef[0] = 0.2;
-    auto null_garch = engine.filter(ArimaGarchModel(arima_only, arima_params), y);
+    arima_params.garch_params.omega = 0.5;
+    FilterOptions arima_only_initial;
+    arima_only_initial.initial_variance = 1.0;
+    auto null_garch =
+        engine.filter(ArimaGarchModel(arima_only, arima_params), y, arima_only_initial);
     REQUIRE(!null_garch && null_garch.error().kind == Kind::InvalidArgument);
+}
+
+// An ARIMA-only model filters with its constant variance omega (issue #180).
+TEST(filter_arima_only_uses_its_variance) {
+    ArimaGarchSpec arima_only(1, 0, 0, 0, 0);
+    ArimaGarchParameters params(arima_only);
+    params.arima_params.ar_coef[0] = 0.2;
+    params.garch_params.omega = 0.5;
+    const std::vector<double> y = {0.1, -0.3, 0.2, 0.05, -0.15};
+
+    ag::api::Engine engine;
+    auto result = engine.filter(ArimaGarchModel(arima_only, params), y);
+    REQUIRE(result.has_value());
+    REQUIRE(result->variances.size() == y.size());
+    for (double h : result->variances) {
+        REQUIRE(h == 0.5);
+    }
 }
 
 int main() {

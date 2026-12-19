@@ -249,11 +249,15 @@ expected<FilterResult, EngineError> Engine::filter(const models::composite::Arim
         return unexpected<EngineError>(*error);
     }
 
+    // An ARIMA-only model filters with its constant variance h_t = omega, the
+    // residual variance its fit estimated (issue #180). It has no variance
+    // recursion, so there are no pre-sample values to state.
     const auto& spec = model.getSpec();
-    if (spec.garchSpec.isNull()) {
+    if (spec.garchSpec.isNull() &&
+        (options.initial_variance.has_value() || options.initial_squared_residual.has_value())) {
         return unexpected<EngineError>(
-            {"Cannot filter a model without a GARCH component: an ARIMA-only model has no "
-             "conditional variance recursion",
+            {"An ARIMA-only model has no variance recursion: an initial variance or initial "
+             "squared residual applies only to a model with a GARCH component",
              EngineErrorKind::InvalidArgument});
     }
 

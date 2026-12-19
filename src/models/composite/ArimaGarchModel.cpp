@@ -41,14 +41,31 @@ ArimaGarchModel::ArimaGarchModel(const ag::models::ArimaGarchSpec& spec,
             "0");
     }
 
+    // An ARIMA-only model (GARCH(0,0)) has the constant variance h_t = omega,
+    // which its fit estimates as the residual variance. Without it there is no
+    // variance to forecast or simulate with (issue #180).
+    if (spec.garchSpec.isNull() &&
+        !(std::isfinite(params.garch_params.omega) && params.garch_params.omega > 0.0)) {
+        throw std::invalid_argument(
+            "An ARIMA-only model needs its residual variance: garch omega must be positive and "
+            "finite (a model file written before this was fixed must be refit)");
+    }
+
     // Initialize states with empty data (states will be updated as observations arrive)
     // For ARIMA state: initialize with zero history
     std::vector<double> dummy_data(1, 0.0);
     mean_state_.initialize(dummy_data.data(), dummy_data.size());
 
-    // For GARCH state: initialize with unconditional variance if stationary
+    // For GARCH state: start from the unconditional variance when it exists
+    // (for an ARIMA-only model that is omega itself). A non-stationary GARCH
+    // has none, and there is no data here to take a sample variance from, so
+    // start from omega, the variance floor its parameters imply. A fitted or
+    // loaded model replaces this state.
     std::vector<double> dummy_residuals(1, 0.0);
     double init_variance = params.garch_params.unconditionalVariance();
+    if (!(std::isfinite(init_variance) && init_variance > 0.0)) {
+        init_variance = params.garch_params.omega;
+    }
     var_state_.initialize(dummy_residuals.data(), dummy_residuals.size(), init_variance);
 }
 

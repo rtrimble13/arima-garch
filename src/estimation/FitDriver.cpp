@@ -3,11 +3,42 @@
 #include "ag/estimation/Likelihood.hpp"
 #include "ag/estimation/ParameterInitialization.hpp"
 #include "ag/estimation/ParameterVector.hpp"
+#include "ag/models/arima/ArimaModel.hpp"
 
 #include <cmath>
 #include <stdexcept>
 
 namespace ag::estimation {
+
+namespace {
+
+// An ARIMA-only model (GARCH(0,0)) has the constant variance h_t = omega. The
+// likelihood profiles it out as sum(eps^2) / m over the ARIMA residuals
+// (GarchModel::computeConditionalVariances), so the fit never optimizes it.
+// Store that estimate in omega so the fitted model forecasts, simulates and
+// filters with the variance its fit used (issue #180).
+void setArimaOnlyVariance(const double* data, std::size_t n, const ag::models::ArimaGarchSpec& spec,
+                          FitOutcome& outcome) {
+    if (!spec.garchSpec.isNull()) {
+        return;
+    }
+    const ag::models::arima::ArimaModel arima(spec.arimaSpec);
+    const auto residuals = arima.computeResiduals(data, n, outcome.parameters.arima_params);
+    if (residuals.empty()) {
+        throw std::invalid_argument("No residuals to estimate the ARIMA-only variance from");
+    }
+    double sum_sq = 0.0;
+    for (double e : residuals) {
+        sum_sq += e * e;
+    }
+    const double variance = sum_sq / static_cast<double>(residuals.size());
+    if (!std::isfinite(variance) || variance <= 0.0) {
+        throw std::invalid_argument("The ARIMA-only residual variance is not positive and finite");
+    }
+    outcome.parameters.garch_params.omega = variance;
+}
+
+}  // namespace
 
 std::optional<FitOutcome> runFit(const double* data, std::size_t n,
                                  const ag::models::ArimaGarchSpec& spec,
@@ -66,6 +97,7 @@ std::optional<FitOutcome> runFit(const double* data, std::size_t n,
         try {
             outcome.neg_log_likelihood =
                 likelihood.computeNegativeLogLikelihood(data, n, arima_init, garch_init, df);
+            setArimaOnlyVariance(data, n, spec, outcome);
         } catch (const std::exception& e) {
             outcome.converged = false;
             outcome.message = std::string("Likelihood evaluation failed: ") + e.what();
@@ -159,6 +191,15 @@ std::optional<FitOutcome> runFit(const double* data, std::size_t n,
     outcome.converged = result.converged;
     outcome.iterations = result.iterations;
     outcome.message = result.message;
+
+    try {
+        setArimaOnlyVariance(data, n, spec, outcome);
+    } catch (const std::exception& e) {
+        FitOutcome failure(spec);
+        failure.converged = false;
+        failure.message = std::string("ARIMA-only variance estimation failed: ") + e.what();
+        return failure;
+    }
 
     return outcome;
 }

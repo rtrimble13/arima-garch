@@ -7,6 +7,7 @@
 #include <limits>
 #include <numeric>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 #include "test_framework.hpp"
@@ -451,6 +452,24 @@ TEST(garch_model_invalid_beta) {
     }
 
     REQUIRE(caught_exception);
+}
+
+// The sample-variance fallback needs two residuals; with fewer it is an error,
+// not the placeholder 1.0 it once returned (issue #180).
+TEST(garch_state_sample_variance_needs_two_residuals) {
+    GarchState state(1, 1);
+    const double one_residual[] = {0.3};
+    bool threw = false;
+    try {
+        state.initialize(one_residual, 1, 0.0);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    REQUIRE(threw);
+
+    // A usable unconditional variance needs no sample variance.
+    state.initialize(one_residual, 1, 0.4);
+    REQUIRE(state.getInitialVariance() == 0.4);
 }
 
 int main() {

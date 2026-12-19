@@ -334,6 +334,8 @@ TEST(arimagarch_state_access) {
 TEST(arima_only_arima_101) {
     ArimaGarchSpec spec(1, 0, 1, 0, 0);  // ARIMA(1,0,1), no GARCH
     ArimaGarchParameters params(spec);
+    // An ARIMA-only model's constant variance is omega (issue #180).
+    params.garch_params.omega = 0.25;
 
     // ARMA(1,1): y_t = 0.05 + 0.6*y_{t-1} + ε_t + 0.3*ε_{t-1}
     params.arima_params.intercept = 0.05;
@@ -350,7 +352,7 @@ TEST(arima_only_arima_101) {
     REQUIRE_APPROX(output_1.mu_t, 0.05, 1e-10);
 
     // h_1 should be constant (positive) for ARIMA-only
-    REQUIRE(output_1.h_t > 0.0);
+    REQUIRE_APPROX(output_1.h_t, 0.25, 1e-15);
     double h_1 = output_1.h_t;
 
     // Process second observation
@@ -377,6 +379,8 @@ TEST(arima_only_arima_101) {
 TEST(arima_only_ar_100) {
     ArimaGarchSpec spec(1, 0, 0, 0, 0);  // AR(1), no GARCH
     ArimaGarchParameters params(spec);
+    // An ARIMA-only model's constant variance is omega (issue #180).
+    params.garch_params.omega = 0.25;
 
     // AR(1): y_t = 0.1 + 0.7*y_{t-1} + ε_t
     params.arima_params.intercept = 0.1;
@@ -394,7 +398,7 @@ TEST(arima_only_ar_100) {
         // Variance should be constant
         if (i == 0) {
             h_first = output.h_t;
-            REQUIRE(h_first > 0.0);
+            REQUIRE_APPROX(h_first, 0.25, 1e-15);
         } else {
             REQUIRE_APPROX(output.h_t, h_first, 1e-10);
         }
@@ -405,6 +409,8 @@ TEST(arima_only_ar_100) {
 TEST(arima_only_ma_001) {
     ArimaGarchSpec spec(0, 0, 1, 0, 0);  // MA(1), no GARCH
     ArimaGarchParameters params(spec);
+    // An ARIMA-only model's constant variance is omega (issue #180).
+    params.garch_params.omega = 0.25;
 
     // MA(1): y_t = 0.05 + ε_t + 0.4*ε_{t-1}
     params.arima_params.intercept = 0.05;
@@ -422,7 +428,7 @@ TEST(arima_only_ma_001) {
         // Variance should be constant
         if (i == 0) {
             h_first = output.h_t;
-            REQUIRE(h_first > 0.0);
+            REQUIRE_APPROX(h_first, 0.25, 1e-15);
         } else {
             REQUIRE_APPROX(output.h_t, h_first, 1e-10);
         }
@@ -433,6 +439,8 @@ TEST(arima_only_ma_001) {
 TEST(arima_only_sequential_updates) {
     ArimaGarchSpec spec(2, 0, 1, 0, 0);  // ARMA(2,1), no GARCH
     ArimaGarchParameters params(spec);
+    // An ARIMA-only model's constant variance is omega (issue #180).
+    params.garch_params.omega = 0.25;
 
     // ARMA(2,1): y_t = 0.1 + 0.5*y_{t-1} + 0.3*y_{t-2} + ε_t + 0.2*ε_{t-1}
     params.arima_params.intercept = 0.1;
@@ -466,6 +474,21 @@ TEST(arima_only_sequential_updates) {
             REQUIRE_APPROX(output.h_t, h_first, 1e-10);
         }
     }
+}
+
+// An ARIMA-only model without its variance (omega <= 0) is refused, not given
+// a placeholder variance (issue #180).
+TEST(arima_only_requires_variance) {
+    ArimaGarchSpec spec(1, 0, 0, 0, 0);
+    ArimaGarchParameters params(spec);
+    params.arima_params.ar_coef[0] = 0.2;
+    bool threw = false;
+    try {
+        ArimaGarchModel model(spec, params);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    REQUIRE(threw);
 }
 
 int main() {

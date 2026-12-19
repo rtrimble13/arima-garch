@@ -363,6 +363,10 @@ GARCH model parameters:
   - Also written as ω or α₀
   - Represents the baseline variance level
   - Must be positive for positive variance
+  - For an ARIMA-only model (GARCH(0,0)) it is the constant variance hₜ = ω, which
+    `ag fit` sets to the residual variance Σεₜ²/m over the m residuals after
+    differencing. `forecast`, `simulate` and `filter` use it. A file with ω ≤ 0 for an
+    ARIMA-only model (written before this was fixed) is refused on loading: refit it.
 
 - **`alpha_coef`** (array of numbers): ARCH coefficients [α₁, α₂, ..., α_q]
   - Length must equal `spec.garch.q`
@@ -418,6 +422,7 @@ GARCH model state:
 
 - **`initial_variance`** (number, > 0): Initial variance estimate
   - Used as starting value for variance recursion
+  - For an ARIMA-only model, the constant variance (equal to `garch.omega`)
 
 - **`initialized`** (boolean): Whether the model has been initialized with data
 
