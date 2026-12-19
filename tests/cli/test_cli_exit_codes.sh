@@ -29,6 +29,13 @@ expect_failure 2 "negative ARIMA order" fit -d data.csv -a -1,0,0
 expect_failure 2 "unknown selection criterion is refused, not read as BIC" \
     select -d data.csv -c FOO
 expect_failure 2 "Student-t df the engine rejects" fit -d data.csv -g 1,1 --t-dist 1.5
+expect_failure 2 "Student-t df of exactly 2 is refused" fit -d data.csv -g 1,1 --t-dist 2
+expect_failure 2 "sim refuses Student-t df of 2 or less" sim -a 0,0,0 -g 1,1 -n 10 -o t.csv --t-dist 2
+for cmd in fit sim; do
+    expect_success "$cmd --help" "$cmd" --help
+    check "$cmd's --t-dist help names no default the engine refuses (#171)" \
+        bash -c '! grep -q "default: 2" "$1" && grep -q -- "--t-dist" "$1"' _ "$OUT"
+done
 expect_failure 2 "zero forecast horizon" forecast -m model.json -n 0
 expect_failure 2 "zero simulation paths" simulate -m model.json -p 0 -o paths0.csv
 

@@ -52,7 +52,8 @@ std::string generateTextReport(const FitSummary& summary) {
         report += "\n";
     }
 
-    // AR stationarity / MA invertibility (reported; not enforced during fitting).
+    // AR stationarity is enforced during fitting (since #158 the fit's objective
+    // refuses a non-stationary AR); MA invertibility is reported only.
     if (summary.spec.arimaSpec.p > 0) {
         report += summary.parameters.arima_params.isStationary()
                       ? "     AR stationarity:  stationary\n"
@@ -127,7 +128,9 @@ std::string generateTextReport(const FitSummary& summary) {
     report += "\n";
     report += "   Note: Unconditional moments represent long-run average properties.\n";
     report += "         They exist only when the model is stationary.\n";
-    report += "         For ARIMA: stationarity requires sum of AR coefficients < 1.\n";
+    report += "         For ARIMA: stationarity requires every root of the AR polynomial\n";
+    report += "         1 - phi_1 z - ... - phi_p z^p to lie outside the unit circle\n";
+    report += "         (the fit enforces this).\n";
     report += "         For GARCH: stationarity requires sum of ARCH + GARCH coefficients < 1.\n";
     report += "\n";
 

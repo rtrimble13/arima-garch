@@ -70,7 +70,7 @@ ag fit -d <data_file> -a <arima_order> -g <garch_order> [-o <output_file>]
 - `-a, --arima` (required): ARIMA order as `p,d,q` (e.g., `1,1,1`)
 - `-g, --garch` (required): GARCH order as `p,q` (e.g., `1,1`)
 - `-o, --output` (optional): Output model file in JSON format
-- `--t-dist FLOAT` (optional): Use Student-t distribution with specified degrees of freedom (e.g., `--t-dist 5.0`). If not specified, Gaussian innovations are used (default)
+- `--t-dist FLOAT` (optional): Use Student-t innovations with these degrees of freedom, which must be greater than 2 (e.g., `--t-dist 5.0`). Without it, innovations are Normal; the flag has no default value
 - `--timestamp` (optional): Record the time the model file was written (`metadata.timestamp`). Off by default, so the same fit always writes the same bytes
 - `--seed N` (default: 42): Seed of the optimizer's random restarts, a positive integer. Fits are deterministic: the same data, orders, options and seed give the same parameters on every run, to the last bit. The seed is recorded in the model file (`metadata.seed`). `--seed 0` is refused (exit `2`): it used to mean "seed from the system's random device", which made fits irreproducible.
 - `--no-header` (optional): CSV file has no header row (default: expect header)
@@ -186,7 +186,7 @@ ag sim -a <arima_order> -g <garch_order> -o <output_file> [-n <length>] [-s <see
 - `-o, --output` (required): Output data file in CSV format
 - `-n, --length` (default: 1000): Number of observations to simulate
 - `-s, --seed` (default: 42): Random seed for reproducibility
-- `--t-dist FLOAT` (optional): Use Student-t distribution with specified degrees of freedom (e.g., `--t-dist 3.0`). If not specified, Gaussian innovations are used (default)
+- `--t-dist FLOAT` (optional): Use Student-t innovations with these degrees of freedom, which must be greater than 2 (e.g., `--t-dist 3.0`). Without it, innovations are Normal; the flag has no default value
 
 **Example:**
 ```bash

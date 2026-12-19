@@ -9,6 +9,7 @@
 #include "ag/Version.hpp"
 #include "ag/estimation/Optimizer.hpp"
 
+#include <cmath>
 #include <limits>
 #include <string>
 
@@ -32,6 +33,25 @@ const CLI::Validator kFitSeed(
         return {};
     },
     "SEED>0", "FitSeed");
+
+// Student-t degrees of freedom: the unit-variance Student-t needs df > 2, so
+// a smaller value is refused here, as the engine would refuse it.
+const CLI::Validator kStudentTDf(
+    [](std::string& value) -> std::string {
+        try {
+            std::size_t used = 0;
+            const double df = std::stod(value, &used);
+            if (used == value.size() && std::isfinite(df) && df > 2.0) {
+                return {};
+            }
+        } catch (const std::exception&) {}
+        return "Student-t degrees of freedom must be a number greater than 2, got " + value;
+    },
+    "DF>2", "StudentTDf");
+
+const std::string kStudentTHelp =
+    "Use Student-t innovations with these degrees of freedom (> 2). Without this flag, "
+    "innovations are Normal.";
 
 const std::string kTimestampHelp =
     "Record the time the model file was written (metadata.timestamp). Off by default, so the "
@@ -85,9 +105,7 @@ int main(int argc, char* argv[]) {
     addColumnOption(fit, fit_column);
     fit->add_flag("--no-header", fit_no_header,
                   "CSV file has no header row (default: expect header)");
-    fit->add_option("--t-dist", fit_student_t_df,
-                    "Use Student-t distribution with specified degrees of freedom (default: 2.0)")
-        ->check(CLI::PositiveNumber);
+    fit->add_option("--t-dist", fit_student_t_df, kStudentTHelp)->check(kStudentTDf);
     fit->add_option("--seed", fit_seed, kSeedHelp)->check(kFitSeed);
     fit->add_flag("--timestamp", fit_timestamp, kTimestampHelp);
     fit->callback([&]() {
@@ -176,10 +194,7 @@ int main(int argc, char* argv[]) {
     simulate->add_option("-s,--seed", sim_seed, "Random seed (default: 42)");
     simulate->add_option("-o,--output,--out", sim_output_file, "Output data file (CSV format)")
         ->required();
-    simulate
-        ->add_option("--t-dist", sim_student_t_df,
-                     "Use Student-t distribution with specified degrees of freedom (default: 2.0)")
-        ->check(CLI::PositiveNumber);
+    simulate->add_option("--t-dist", sim_student_t_df, kStudentTHelp)->check(kStudentTDf);
     simulate->callback([&]() {
         const bool use_student_t = simulate->count("--t-dist") > 0;
         const double df = use_student_t ? sim_student_t_df : 2.0;
@@ -244,7 +259,7 @@ int main(int argc, char* argv[]) {
             ->add_option("--t-dist", filter_request.student_t_df,
                          "Evaluate the log-likelihood under Student-t innovations with these "
                          "degrees of freedom (> 2)")
-            ->check(CLI::PositiveNumber);
+            ->check(kStudentTDf);
     filter_normal->excludes(filter_t);
     filter
         ->add_option("--initial-variance", filter_initial_variance,
