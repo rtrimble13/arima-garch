@@ -525,45 +525,60 @@ Diagnostic test results can be saved to JSON format for further analysis or repo
 
 ### Diagnostics JSON Schema
 
+`ag diagnostics -o` writes exactly these keys. A test
+(`tests/unit/test_diagnostics_file_schema.cpp`) parses the example below and a
+file written by `ag diagnostics`, and fails if their keys differ, so update both
+together.
+
 ```json
 {
   "ljung_box_residuals": {
     "statistic": 15.234,
     "p_value": 0.123,
-    "lags": 10,
-    "test_type": "standardized_residuals"
+    "dof": 7,
+    "lags": 10
   },
-  "ljung_box_squared_residuals": {
+  "ljung_box_squared": {
     "statistic": 8.456,
     "p_value": 0.567,
-    "lags": 10,
-    "test_type": "squared_residuals"
+    "dof": 7,
+    "lags": 10
   },
   "jarque_bera": {
     "statistic": 2.345,
-    "p_value": 0.309,
-    "test_type": "normality"
+    "p_value": 0.309
   },
-  "timestamp": "2024-01-15T14:30:00Z"
+  "adf": {
+    "statistic": -12.345,
+    "p_value": 0.001,
+    "lags": 2,
+    "critical_value_1pct": -3.45,
+    "critical_value_5pct": -2.87,
+    "critical_value_10pct": -2.57
+  }
 }
 ```
+
+The file carries no wall-clock time and no other metadata, so the same model
+and data always write the same bytes (as for model files since #165).
 
 ### Field Descriptions
 
 #### Ljung-Box Test Results
 
-Tests for autocorrelation in residuals or squared residuals.
+Tests for autocorrelation. `ljung_box_residuals` tests the residuals ε_t
+(mean equation adequacy); `ljung_box_squared` tests the squared residuals ε_t²
+(remaining ARCH effects, variance equation adequacy).
 
 - **`statistic`** (number): Test statistic value
 - **`p_value`** (number): p-value for the test
   - Values > 0.05 suggest adequate fit (no significant autocorrelation)
   - Values ≤ 0.05 suggest model inadequacy (significant autocorrelation remains)
+- **`dof`** (integer): Degrees of freedom of the χ² reference distribution: `lags`
+  minus the number of estimated model parameters
 - **`lags`** (integer): Number of lags tested
-- **`test_type`** (string): Type of residuals tested
-  - `"standardized_residuals"`: Tests mean equation adequacy
-  - `"squared_residuals"`: Tests variance equation adequacy
 
-#### Jarque-Bera Test
+#### Jarque-Bera Test (`jarque_bera`)
 
 Tests for normality of standardized residuals.
 
@@ -572,9 +587,17 @@ Tests for normality of standardized residuals.
   - Values > 0.05 suggest residuals are approximately normal
   - Values ≤ 0.05 suggest non-normal residuals (fat tails, skewness)
 
-#### Metadata
+#### Augmented Dickey-Fuller Test (`adf`)
 
-- **`timestamp`** (string): ISO 8601 timestamp when diagnostics were generated
+Tests the residuals for a unit root, with a constant and automatic lag
+selection. A statistic below a critical value rejects the unit root at that
+level (the residuals look stationary).
+
+- **`statistic`** (number): ADF t-statistic
+- **`p_value`** (number): Approximate p-value
+- **`lags`** (integer): Number of lagged differences selected
+- **`critical_value_1pct`**, **`critical_value_5pct`**, **`critical_value_10pct`**
+  (number): MacKinnon critical values at 1%, 5% and 10%
 
 ### Using Diagnostics Files
 

@@ -303,6 +303,16 @@ add_executable(test_output_precision
 target_link_libraries(test_output_precision PRIVATE ag_cli)
 add_test(NAME test_output_precision COMMAND test_output_precision)
 
+# The diagnostics file matches its documented schema (calls the CLI handler
+# and reads docs/file_formats.md)
+add_executable(test_diagnostics_file_schema
+    unit/test_diagnostics_file_schema.cpp
+    unit/test_framework.cpp
+)
+target_link_libraries(test_diagnostics_file_schema PRIVATE ag_cli)
+target_compile_definitions(test_diagnostics_file_schema PRIVATE AG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME test_diagnostics_file_schema COMMAND test_diagnostics_file_schema)
+
 # Integration tests
 add_executable(test_integration_e2e
     unit/test_integration_e2e.cpp
