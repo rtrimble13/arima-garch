@@ -893,6 +893,21 @@ TEST(generate_text_report_unconditional_moments_multiple_ar) {
 // Main test runner
 // ============================================================================
 
+// The report states the ARIMA stationarity condition correctly: the AR roots,
+// not the sum of the AR coefficients (issue #171).
+TEST(generate_text_report_states_ar_stationarity_condition) {
+    ArimaGarchSpec spec(1, 0, 0, 1, 1);
+    FitSummary summary(spec);
+    summary.parameters.arima_params.ar_coef[0] = 0.5;
+    summary.parameters.garch_params.omega = 0.05;
+    summary.parameters.garch_params.alpha_coef[0] = 0.1;
+    summary.parameters.garch_params.beta_coef[0] = 0.8;
+
+    const std::string report = generateTextReport(summary);
+    REQUIRE(report.find("sum of AR coefficients") == std::string::npos);
+    REQUIRE(report.find("outside the unit circle") != std::string::npos);
+}
+
 int main() {
     report_test_results("Report: FitSummary");
     return get_test_result();
