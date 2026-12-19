@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ag/io/Result.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/arima/ArimaModel.hpp"
 #include "ag/models/arima/ArimaState.hpp"
@@ -22,11 +23,6 @@ namespace ag::io {
 struct JsonError {
     std::string message;
 };
-
-/**
- * @brief Empty type to represent successful operations that don't return a value.
- */
-struct Success {};
 
 /**
  * @brief Metadata for a serialized model.

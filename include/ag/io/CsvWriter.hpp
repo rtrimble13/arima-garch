@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ag/data/TimeSeries.hpp"
+#include "ag/io/Result.hpp"
 #include "ag/util/Expected.hpp"
 
 #include <filesystem>
@@ -15,11 +16,6 @@ namespace ag::io {
 struct CsvWriteError {
     std::string message;
 };
-
-/**
- * @brief Empty type to represent successful operations that don't return a value.
- */
-struct Success {};
 
 /**
  * @brief Configuration options for CSV writing.
