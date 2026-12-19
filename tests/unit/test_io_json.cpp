@@ -1,7 +1,9 @@
+#include "ag/api/Engine.hpp"
 #include "ag/forecasting/Forecaster.hpp"
 #include "ag/io/Json.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
+#include "ag/simulation/ArimaGarchSimulator.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -531,6 +533,63 @@ TEST(save_model_refuses_non_finite_parameter) {
     auto with_metadata = JsonWriter::saveModel(path, model, ag::io::ModelMetadata());
     REQUIRE(!with_metadata.has_value());
     REQUIRE(!std::filesystem::exists(path));
+}
+
+// The model file records the innovation distribution; a file without it
+// (v1.3.0 or earlier) loads as Normal (issue #169).
+TEST(model_file_records_innovation_distribution) {
+    ArimaGarchSpec spec(0, 0, 0, 1, 1);
+    ArimaGarchParameters params(spec);
+    params.garch_params.omega = 0.01;
+    params.garch_params.alpha_coef[0] = 0.1;
+    params.garch_params.beta_coef[0] = 0.8;
+    ArimaGarchModel model(spec, params);
+    REQUIRE(!model.getInnovation().isStudentT());
+
+    model.setInnovation(ag::estimation::InnovationSpec::studentT(7.5));
+    const auto j = JsonWriter::toJson(model);
+    REQUIRE(j.at("innovation").at("distribution") == "Student-t");
+    REQUIRE(j.at("innovation").at("df").get<double>() == 7.5);
+
+    const auto path = std::filesystem::temp_directory_path() / "ag_test_innovation_model.json";
+    REQUIRE(JsonWriter::saveModel(path, model).has_value());
+    auto loaded = JsonReader::loadModel(path);
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->getInnovation().isStudentT());
+    REQUIRE(loaded->getInnovation().df == 7.5);
+
+    // Without the field: Normal.
+    auto old = j;
+    old.erase("innovation");
+    REQUIRE(!JsonReader::recordsInnovation(old));
+    REQUIRE(JsonWriter::writeToFile(path, old).has_value());
+    auto loaded_old = JsonReader::loadModel(path);
+    REQUIRE(loaded_old.has_value());
+    REQUIRE(!loaded_old->getInnovation().isStudentT());
+    std::filesystem::remove(path);
+
+    // An unknown distribution or a df of 2 or less is refused.
+    REQUIRE(!JsonReader::innovationFromJson(nlohmann::json{{"distribution", "Cauchy"}}));
+    REQUIRE(!JsonReader::innovationFromJson(
+        nlohmann::json{{"distribution", "Student-t"}, {"df", 2.0}}));
+}
+
+// A fit records the distribution it was estimated under.
+TEST(fit_records_its_innovation_distribution) {
+    ArimaGarchSpec spec(0, 0, 0, 1, 1);
+    ArimaGarchParameters params(spec);
+    params.garch_params.omega = 0.05;
+    params.garch_params.alpha_coef[0] = 0.1;
+    params.garch_params.beta_coef[0] = 0.85;
+    const auto data = ag::simulation::ArimaGarchSimulator(spec, params).simulate(300, 3).returns;
+    ag::api::Engine engine;
+    auto t_fit = engine.fit(data, spec, false, true, 6.0);
+    REQUIRE(t_fit.has_value());
+    REQUIRE(t_fit->model->getInnovation().isStudentT());
+    REQUIRE(t_fit->model->getInnovation().df == 6.0);
+    auto n_fit = engine.fit(data, spec, false);
+    REQUIRE(n_fit.has_value());
+    REQUIRE(!n_fit->model->getInnovation().isStudentT());
 }
 
 int main() {

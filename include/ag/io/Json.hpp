@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ag/estimation/InnovationSpec.hpp"
 #include "ag/io/Result.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/arima/ArimaModel.hpp"
@@ -117,6 +118,11 @@ public:
     static nlohmann::json toJson(const ModelMetadata& metadata);
 
     /**
+     * @brief Serialize an innovation distribution (issue #169).
+     */
+    static nlohmann::json toJson(const estimation::InnovationSpec& innovation);
+
+    /**
      * @brief Serialize a complete ARIMA-GARCH model to JSON.
      *
      * Includes specification, parameters, state, and metadata.
@@ -216,6 +222,21 @@ public:
      * @brief Deserialize model metadata from JSON.
      */
     static expected<ModelMetadata, JsonError> metadataFromJson(const nlohmann::json& json);
+
+    /**
+     * @brief Deserialize an innovation distribution ({"distribution": "Normal"}
+     * or {"distribution": "Student-t", "df": DF} with DF > 2).
+     */
+    static expected<estimation::InnovationSpec, JsonError>
+    innovationFromJson(const nlohmann::json& json);
+
+    /**
+     * @brief Whether a model file's JSON records its innovation distribution.
+     *
+     * A file without it (v1.3.0 or earlier, or written by hand) loads as
+     * Normal; callers can use this to say so.
+     */
+    [[nodiscard]] static bool recordsInnovation(const nlohmann::json& model_json);
 
     /**
      * @brief Read a JSON object from a file.

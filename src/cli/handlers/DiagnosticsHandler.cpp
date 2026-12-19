@@ -34,8 +34,13 @@ int handleDiagnostics(const std::string& modelFile, const std::string& dataFile,
         params.arima_params = model.getArimaParams();
         params.garch_params = model.getGarchParams();
 
-        auto diagnostics = ag::diagnostics::computeDiagnostics(model.getSpec(), params, data,
-                                                               ljung_box_lags, true);
+        // Test under the model's own innovation distribution (issue #169), as
+        // ag fit's report does: bootstrapped p-values for a Student-t, df < 30.
+        const auto& innovation = model.getInnovation();
+        fmt::print("Innovations: {}\n", describeInnovation(innovation));
+        auto diagnostics = ag::diagnostics::computeDiagnostics(
+            model.getSpec(), params, data, ljung_box_lags, true,
+            innovation.isStudentT() ? "Student-t" : "Normal", innovation.df);
 
         fmt::print("✅ Diagnostics completed\n\n");
         fmt::print("=== Diagnostic Tests ===\n\n");

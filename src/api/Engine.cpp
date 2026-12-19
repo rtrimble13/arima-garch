@@ -101,6 +101,7 @@ expected<FitResult, EngineError> Engine::fit(const std::vector<double>& data,
         models::composite::ArimaGarchParameters model_params = fit_outcome->parameters;
         auto fitted_model =
             std::make_shared<models::composite::ArimaGarchModel>(spec, model_params);
+        fitted_model->setInnovation(options.innovation);
 
         for (const auto& value : data) {
             fitted_model->update(value);

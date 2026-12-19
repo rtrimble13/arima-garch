@@ -53,9 +53,14 @@ check "the first variance is omega + alpha*e0^2 + beta*h0" \
     awk -F, 'NR == 2 { d = $3 - 0.4775; if (d < 0) d = -d; exit !(d < 1e-15) }' init.csv
 
 # ---- Refusals ----
-expect_failure 2 "no innovation distribution is refused, not assumed" \
-    filter -m model.json -d all.csv
-expect_stderr_contains "--normal or --t-dist" "the refusal says how to state it"
+# A file that records no distribution is taken as Normal, and the command
+# says so (issue #169); with --normal stated there is no note.
+expect_success_with_note "records no innovation distribution" \
+    "a model file without a distribution is taken as Normal, with a note" \
+    filter -m model.json -d all.csv --out-summary unstated.json
+check "it filters as Normal" grep -q '"distribution": "Normal"' unstated.json
+check "the same log-likelihood as --normal" \
+    bash -c 'diff <(grep log_likelihood "$1") <(grep log_likelihood "$2")' _ unstated.json whole.json
 expect_failure 2 "--normal and --t-dist together" \
     filter -m model.json -d all.csv --normal --t-dist 5
 expect_failure 2 "Student-t df of 2 or less" filter -m model.json -d all.csv --t-dist 2

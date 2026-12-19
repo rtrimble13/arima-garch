@@ -55,6 +55,25 @@ expect_success() {
     fi
 }
 
+# expect_success_with_note TEXT DESC ARGS... : exit 0, and stderr carries a
+# note that contains TEXT (and no error).
+expect_success_with_note() {
+    local text="$1"
+    local desc="$2"
+    shift 2
+    CHECKS=$((CHECKS + 1))
+    run "$@"
+    if [[ $STATUS -ne 0 ]]; then
+        fail "$desc: expected exit 0, got $STATUS"
+    elif ! grep -qF -- "$text" "$ERR"; then
+        fail "$desc: stderr does not contain '$text'"
+    elif grep -qi "error" "$ERR"; then
+        fail "$desc: an error was written to stderr"
+    else
+        pass "$desc"
+    fi
+}
+
 # expect_failure CODE DESC ARGS... : exit CODE, an error message on stderr,
 # and no error message on stdout.
 expect_failure() {

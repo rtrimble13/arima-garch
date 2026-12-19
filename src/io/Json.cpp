@@ -141,6 +141,13 @@ nlohmann::json JsonWriter::toJson(const models::composite::ArimaGarchModel& mode
     return toJson(model, ModelMetadata());
 }
 
+nlohmann::json JsonWriter::toJson(const estimation::InnovationSpec& innovation) {
+    if (innovation.isStudentT()) {
+        return nlohmann::json{{"distribution", "Student-t"}, {"df", innovation.df}};
+    }
+    return nlohmann::json{{"distribution", "Normal"}};
+}
+
 nlohmann::json JsonWriter::toJson(const models::composite::ArimaGarchModel& model,
                                   const ModelMetadata& metadata) {
     nlohmann::json j;
@@ -150,6 +157,7 @@ nlohmann::json JsonWriter::toJson(const models::composite::ArimaGarchModel& mode
                                      {"garch", toJson(model.getGarchParams())}};
     j["state"] = nlohmann::json{{"arima", toJson(model.getArimaState())},
                                 {"garch", toJson(model.getGarchState())}};
+    j["innovation"] = toJson(model.getInnovation());
 
     // Differencing anchors (d > 0). Needed so a reloaded model integrates
     // forecasts from the saved terminal levels rather than from zero.
@@ -399,6 +407,34 @@ expected<ModelMetadata, JsonError> JsonReader::metadataFromJson(const nlohmann::
     }
 }
 
+expected<estimation::InnovationSpec, JsonError>
+JsonReader::innovationFromJson(const nlohmann::json& json) {
+    try {
+        const auto distribution = json.at("distribution").get<std::string>();
+        if (distribution == "Normal") {
+            return estimation::InnovationSpec::normal();
+        }
+        if (distribution == "Student-t") {
+            const double df = json.at("df").get<double>();
+            if (!(std::isfinite(df) && df > 2.0)) {
+                return unexpected<JsonError>(
+                    {"Invalid innovation: Student-t degrees of freedom must be greater than 2, "
+                     "got " +
+                     std::to_string(df)});
+            }
+            return estimation::InnovationSpec::studentT(df);
+        }
+        return unexpected<JsonError>({"Unknown innovation distribution '" + distribution +
+                                      "': expected \"Normal\" or \"Student-t\""});
+    } catch (const nlohmann::json::exception& e) {
+        return unexpected<JsonError>({"JSON parse error for innovation: " + std::string(e.what())});
+    }
+}
+
+bool JsonReader::recordsInnovation(const nlohmann::json& model_json) {
+    return model_json.is_object() && model_json.contains("innovation");
+}
+
 expected<nlohmann::json, JsonError>
 JsonReader::readFromFile(const std::filesystem::path& filepath) {
     try {
@@ -448,6 +484,16 @@ JsonReader::loadModel(const std::filesystem::path& filepath) {
 
         // Create model
         models::composite::ArimaGarchModel model(spec, *params_result);
+
+        // The innovation distribution (issue #169). A file written by
+        // v1.3.0 or earlier, or by hand, has none: its innovations are Normal.
+        if (recordsInnovation(j)) {
+            auto innovation = innovationFromJson(j.at("innovation"));
+            if (!innovation.has_value()) {
+                return unexpected<JsonError>(innovation.error());
+            }
+            model.setInnovation(*innovation);
+        }
 
         // Restore the saved state so forecasts continue from the model's
         // terminal state rather than from a fresh zero-history state. Older

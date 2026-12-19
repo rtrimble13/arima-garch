@@ -29,6 +29,9 @@ int handleSimulateFromModel(const std::string& modelFile, int numPaths, int leng
         params.arima_params = model.getArimaParams();
         params.garch_params = model.getGarchParams();
 
+        // Simulate with the model's own innovation distribution (issue #169).
+        const auto& innovation = model.getInnovation();
+        fmt::print("Innovations: {}\n", describeInnovation(innovation));
         fmt::print("Simulating {} paths of {} observations each (seed={})...\n", numPaths, length,
                    seed);
 
@@ -41,7 +44,12 @@ int handleSimulateFromModel(const std::string& modelFile, int numPaths, int leng
             // distribution while keeping each path reproducible from the
             // base seed.
             const unsigned int path_seed = seed ^ (std::hash<int>{}(path) + 0x9e3779b9);
-            all_paths.push_back(simulator.simulate(length, path_seed));
+            all_paths.push_back(
+                innovation.isStudentT()
+                    ? simulator.simulate(length, path_seed,
+                                         ag::simulation::InnovationDistribution::StudentT,
+                                         innovation.df)
+                    : simulator.simulate(length, path_seed));
         }
 
         fmt::print("✅ Simulation completed\n");

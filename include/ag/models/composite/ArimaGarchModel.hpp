@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ag/estimation/InnovationSpec.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/arima/ArimaModel.hpp"
 #include "ag/models/arima/ArimaState.hpp"
@@ -190,6 +191,27 @@ public:
         return differencer_;
     }
 
+    /**
+     * @brief The innovation distribution of the model (issue #169).
+     *
+     * Normal unless set. A fit sets it to the distribution it was estimated
+     * under, the model file records it, and the commands that read a model
+     * (simulate, forecast, filter, diagnostics) use it.
+     */
+    [[nodiscard]] const ag::estimation::InnovationSpec& getInnovation() const noexcept {
+        return innovation_;
+    }
+
+    /**
+     * @brief Set the innovation distribution.
+     * @throws std::invalid_argument for a Student-t with df <= 2
+     */
+    void setInnovation(const ag::estimation::InnovationSpec& innovation) {
+        innovation_ = innovation.isStudentT()
+                          ? ag::estimation::InnovationSpec::studentT(innovation.df)
+                          : ag::estimation::InnovationSpec::normal();
+    }
+
 private:
     ag::models::ArimaGarchSpec spec_;             // Model specification
     ArimaGarchParameters params_;                 // Model parameters (fitted coefficients)
@@ -198,6 +220,7 @@ private:
     arima::ArimaState mean_state_;                // State for ARIMA recursion (differenced scale)
     garch::GarchState var_state_;                 // State for GARCH recursion
     ag::util::StreamingDifferencer differencer_;  // Δ^d / integration anchors
+    ag::estimation::InnovationSpec innovation_ = ag::estimation::InnovationSpec::normal();
 
     /**
      * @brief Compute conditional mean for the current observation.
