@@ -91,6 +91,10 @@ CSV files were written at six significant digits.) In the library, `CsvWriter` w
 full precision by default; `CsvWriterOptions::precision` set to 0 or more writes that
 many fixed decimals instead, for display.
 
+**No non-finite values in a model file.** A model file never holds NaN or Inf (JSON
+would write them as `null`). Saving a model with a non-finite parameter or state value
+is an error that names the field, and no file is written.
+
 #### Forecast Output
 
 When generating forecasts with `ag forecast`, the output CSV contains:

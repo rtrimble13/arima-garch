@@ -7,10 +7,21 @@
 
 #include <cmath>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace ag::estimation {
 
 namespace {
+
+bool allFinite(const std::vector<double>& values) {
+    for (double v : values) {
+        if (!std::isfinite(v)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 // An ARIMA-only model (GARCH(0,0)) has the constant variance h_t = omega. The
 // likelihood profiles it out as sum(eps^2) / m over the ARIMA residuals
@@ -97,6 +108,9 @@ std::optional<FitOutcome> runFit(const double* data, std::size_t n,
         try {
             outcome.neg_log_likelihood =
                 likelihood.computeNegativeLogLikelihood(data, n, arima_init, garch_init, df);
+            if (!std::isfinite(outcome.neg_log_likelihood)) {
+                throw std::runtime_error("the likelihood is not finite");
+            }
             setArimaOnlyVariance(data, n, spec, outcome);
         } catch (const std::exception& e) {
             outcome.converged = false;
@@ -148,6 +162,23 @@ std::optional<FitOutcome> runFit(const double* data, std::size_t n,
         }
     };
 
+    // A start at the penalty or at a non-finite value is a failure, not a fit
+    // (issue #179). The penalty surface is flat, so Nelder-Mead would report
+    // "converged" there after 0 iterations; with data of extreme magnitude
+    // (e.g. near 1e308) even the initial parameters are not finite.
+    {
+        const double start_value = objective(initial_params);
+        if (!std::isfinite(start_value) || start_value >= CONSTRAINT_PENALTY ||
+            !allFinite(initial_params)) {
+            FitOutcome failure(spec);
+            failure.converged = false;
+            failure.message =
+                "The likelihood is not finite at the starting parameters (check the data's "
+                "scale and that it is not degenerate); nothing was fitted";
+            return failure;
+        }
+    }
+
     const OptimizerConfig& cfg = options.optimizer;
     NelderMeadOptimizer optimizer(cfg.ftol, cfg.xtol, cfg.max_iterations);
 
@@ -191,6 +222,16 @@ std::optional<FitOutcome> runFit(const double* data, std::size_t n,
     outcome.converged = result.converged;
     outcome.iterations = result.iterations;
     outcome.message = result.message;
+
+    // An end at the penalty, or at non-finite parameters, is a failure
+    // whatever the optimizer's own convergence test said (issue #179).
+    if (!std::isfinite(result.objective_value) || result.objective_value >= CONSTRAINT_PENALTY ||
+        !allFinite(result.parameters)) {
+        outcome.converged = false;
+        outcome.message = "The optimizer ended at an infeasible or non-finite point (objective " +
+                          std::to_string(result.objective_value) + "); no valid fit was found";
+        return outcome;
+    }
 
     try {
         setArimaOnlyVariance(data, n, spec, outcome);

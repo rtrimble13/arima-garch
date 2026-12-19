@@ -45,7 +45,7 @@ can rely on them.
 | `1` | Unexpected error | an internal failure not covered below |
 | `2` | Usage: bad or missing arguments | a missing required option, an unknown option, a malformed order (`-a 1,x`), a negative order, an unknown `--criterion`, `--t-dist` of 2 or less, a horizon, length or path count below 1 |
 | `3` | An input is unreadable or invalid | a data file that does not exist or cannot be parsed, a model file that cannot be read or lacks a required field, data with a non-finite value, too few observations |
-| `4` | Estimation failed | the optimizer did not converge, the estimator could not initialise (for example, too few observations left after differencing), every candidate in `select` failed |
+| `4` | Estimation failed | the optimizer did not converge, the estimator could not initialise (for example, too few observations left after differencing), the likelihood is not finite at the start or the optimizer ended at an infeasible point (for example, data near 1e308), every candidate in `select` failed |
 | `5` | An output could not be written | a model, forecast, simulation or diagnostics file that cannot be opened, written or closed cleanly |
 
 **Streams.** Every error and warning is written to stderr, as a single line starting

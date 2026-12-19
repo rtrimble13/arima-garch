@@ -1,5 +1,6 @@
 #include "ag/api/Engine.hpp"
 #include "ag/diagnostics/Residuals.hpp"
+#include "ag/estimation/FitDriver.hpp"
 #include "ag/io/Json.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/selection/CandidateGrid.hpp"
@@ -653,6 +654,29 @@ TEST(engine_fit_reports_complete_normal_log_likelihood) {
     REQUIRE(std::abs(summary.aic - (2.0 * nll + 2.0 * k)) <= 1e-9 * std::abs(summary.aic));
     REQUIRE(std::abs(summary.bic - (2.0 * nll + k * std::log(300.0))) <=
             1e-9 * std::abs(summary.bic));
+}
+
+// Data near 1e308 makes the likelihood non-finite at the starting parameters.
+// That is an estimation failure, never "converged" after 0 iterations at the
+// penalty value (issue #179).
+TEST(engine_fit_fails_when_likelihood_not_finite_at_start) {
+    std::vector<double> data(300);
+    std::mt19937 gen(1);
+    std::uniform_real_distribution<> unit(0.5, 1.0);
+    for (auto& y : data) {
+        y = 1e308 * unit(gen);
+    }
+
+    Engine engine;
+    auto fit = engine.fit(data, ArimaGarchSpec(0, 0, 0, 1, 1), false);
+    REQUIRE(!fit.has_value());
+    REQUIRE(fit.error().kind == ag::api::EngineErrorKind::EstimationFailed);
+    REQUIRE(fit.error().message.find("not finite") != std::string::npos);
+
+    auto outcome = ag::estimation::runFit(data.data(), data.size(), ArimaGarchSpec(0, 0, 0, 1, 1),
+                                          ag::estimation::FitOptions{});
+    REQUIRE(outcome.has_value());
+    REQUIRE(!outcome->converged);
 }
 
 int main() {

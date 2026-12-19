@@ -58,6 +58,12 @@ expect_failure 3 "too few observations for diagnostics" \
 } >short.csv
 expect_failure 4 "estimator cannot initialise after differencing" fit -d short.csv -a 1,3,1
 expect_stderr_contains "Optimization failed" "the estimation error says so"
+# Values near 1e308: the likelihood is not finite at the start (issue #179).
+awk 'BEGIN { print "value"; for (i = 1; i <= 300; i++) printf "%.17g\n", 1e308 * (0.5 + (i * 7919 % 1000) / 2000) }' >big.csv
+expect_failure 4 "a fit whose likelihood is not finite is a failure, not converged" \
+    fit -d big.csv -a 0,0,0 -g 1,1 -o big-model.json
+expect_stderr_contains "not finite" "the estimation error says why"
+check "no model file is written for a failed fit" test ! -e big-model.json
 
 # ---- 5: output could not be written -----------------------------------------
 expect_failure 5 "model file in a missing directory" \
