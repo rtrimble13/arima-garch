@@ -80,7 +80,7 @@ inline void saveModelOrFail(const std::string& outputFile,
 int handleFit(const std::string& dataFile, const std::string& arimaOrder,
               const std::string& garchOrder, const std::string& outputFile, bool no_header,
               bool use_student_t, double student_t_df, unsigned int seed, bool timestamp,
-              const std::string& column = {});
+              const std::string& column = {}, bool no_diagnostics = false);
 
 int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int maxGarchP,
                  int maxGarchQ, const std::string& criterion, const std::string& outputFile,

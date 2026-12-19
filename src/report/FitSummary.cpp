@@ -302,6 +302,15 @@ std::string generateTextReport(const FitSummary& summary) {
         report += "\n";
     }
 
+    if (!summary.diagnostics_requested) {
+        report += fmt::format("{}. Diagnostic Tests\n", diag_section_num);
+        report += "   ----------------\n";
+        report += "   NOT RUN: diagnostics were skipped (ag fit --no-diagnostics).\n";
+        report += "   No residual tests and no distribution comparison were computed, so\n";
+        report += "   nothing here says the model is adequate. Run `ag diagnostics` on the\n";
+        report += "   saved model to test it.\n\n";
+    }
+
     report += "================================================================================\n";
 
     return report;

@@ -18,6 +18,15 @@ expect_success "fit, second run" fit -d data.csv -g 1,1 -o b.json
 check "the two model files are byte-identical" cmp -s a.json b.json
 check "the model file has no timestamp" bash -c '! grep -q "\"timestamp\"" a.json'
 
+# --no-diagnostics skips the tests and changes nothing in the model (#168).
+expect_success "fit --no-diagnostics" fit -d data.csv -g 1,1 --no-diagnostics -o nodiag.json
+check "--no-diagnostics writes the same model file" cmp -s a.json nodiag.json
+check "the report says the diagnostics were not run" grep -q "NOT RUN" "$OUT"
+check "the report shows no diagnostic test" bash -c '! grep -q "Ljung-Box" "$1"' _ "$OUT"
+expect_success "fit --t-dist 6 --no-diagnostics" fit -d data.csv -g 1,1 --t-dist 6 --no-diagnostics -o t-nodiag.json
+expect_success "fit --t-dist 6" fit -d data.csv -g 1,1 --t-dist 6 -o t-diag.json
+check "--no-diagnostics writes the same Student-t model file" cmp -s t-diag.json t-nodiag.json
+
 expect_success "select, first run" select -d data.csv --max-p 1 --max-d 0 --max-q 0 -o s1.json
 expect_success "select, second run" select -d data.csv --max-p 1 --max-d 0 --max-q 0 -o s2.json
 check "the two selected model files are byte-identical" cmp -s s1.json s2.json
