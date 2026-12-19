@@ -7,6 +7,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -507,6 +508,29 @@ TEST(json_model_reader_accepts_files_with_and_without_timestamp) {
     REQUIRE(!meta_without->timestamp.has_value());
 
     std::filesystem::remove(path);
+}
+
+// A non-finite parameter is never written to a model file: nlohmann would
+// write it as null. Saving refuses it and leaves no file (issue #179).
+TEST(save_model_refuses_non_finite_parameter) {
+    ArimaGarchSpec spec(0, 0, 0, 1, 1);
+    ArimaGarchParameters params(spec);
+    params.arima_params.intercept = std::numeric_limits<double>::quiet_NaN();
+    params.garch_params.omega = 0.01;
+    params.garch_params.alpha_coef[0] = 0.1;
+    params.garch_params.beta_coef[0] = 0.8;
+    ArimaGarchModel model(spec, params);
+
+    const auto path = std::filesystem::temp_directory_path() / "ag_test_non_finite_model.json";
+    std::filesystem::remove(path);
+    auto result = JsonWriter::saveModel(path, model);
+    REQUIRE(!result.has_value());
+    REQUIRE(result.error().message.find("parameters.arima.intercept") != std::string::npos);
+    REQUIRE(!std::filesystem::exists(path));
+
+    auto with_metadata = JsonWriter::saveModel(path, model, ag::io::ModelMetadata());
+    REQUIRE(!with_metadata.has_value());
+    REQUIRE(!std::filesystem::exists(path));
 }
 
 int main() {

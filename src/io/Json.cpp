@@ -3,12 +3,54 @@
 #include "ag/Version.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <optional>
 #include <sstream>
 #include <utility>
 
 namespace ag::io {
+
+namespace {
+
+// The path of the first non-finite number in a JSON value, if any. nlohmann
+// writes NaN and Inf as null, so a model file must be checked before it is
+// written: a null parameter is a non-finite value that a later load would
+// reject or misread (issue #179).
+std::optional<std::string> findNonFiniteNumber(const nlohmann::json& j, const std::string& path) {
+    if (j.is_number_float()) {
+        if (!std::isfinite(j.get<double>())) {
+            return path;
+        }
+        return std::nullopt;
+    }
+    if (j.is_object()) {
+        for (const auto& [key, value] : j.items()) {
+            if (auto found = findNonFiniteNumber(value, path.empty() ? key : path + "." + key)) {
+                return found;
+            }
+        }
+    } else if (j.is_array()) {
+        for (std::size_t i = 0; i < j.size(); ++i) {
+            if (auto found = findNonFiniteNumber(j[i], path + "[" + std::to_string(i) + "]")) {
+                return found;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+expected<Success, JsonError> writeModelJson(const std::filesystem::path& filepath,
+                                            const nlohmann::json& j, int indent) {
+    if (auto path = findNonFiniteNumber(j, "")) {
+        return unexpected<JsonError>(
+            {"Refusing to write a model with a non-finite value (NaN or Inf) at " + *path});
+    }
+    return JsonWriter::writeToFile(filepath, j, indent);
+}
+
+}  // namespace
 
 // Helper function to get current ISO 8601 timestamp
 static std::string getCurrentTimestamp() {
@@ -145,7 +187,7 @@ expected<Success, JsonError> JsonWriter::saveModel(const std::filesystem::path& 
                                                    int indent) {
     try {
         nlohmann::json j = toJson(model);
-        return writeToFile(filepath, j, indent);
+        return writeModelJson(filepath, j, indent);
     } catch (const std::exception& e) {
         return unexpected<JsonError>({"Exception while saving model: " + std::string(e.what())});
     }
@@ -156,7 +198,7 @@ expected<Success, JsonError> JsonWriter::saveModel(const std::filesystem::path& 
                                                    const ModelMetadata& metadata, int indent) {
     try {
         nlohmann::json j = toJson(model, metadata);
-        return writeToFile(filepath, j, indent);
+        return writeModelJson(filepath, j, indent);
     } catch (const std::exception& e) {
         return unexpected<JsonError>({"Exception while saving model: " + std::string(e.what())});
     }
