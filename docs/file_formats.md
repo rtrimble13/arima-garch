@@ -574,16 +574,24 @@ and data always write the same bytes (as for model files since #165).
 
 #### Ljung-Box Test Results
 
-Tests for autocorrelation. `ljung_box_residuals` tests the residuals ε_t
-(mean equation adequacy); `ljung_box_squared` tests the squared residuals ε_t²
-(remaining ARCH effects, variance equation adequacy).
+Tests for autocorrelation, both on the standardized residuals zₜ = εₜ/√hₜ.
+`ljung_box_residuals` tests zₜ (mean equation adequacy); `ljung_box_squared` tests zₜ²
+(ARCH effects the variance equation left: the Li–Mak test). After a GARCH fit the raw
+residuals εₜ are heteroskedastic by construction, so a test on εₜ² would detect the
+volatility clustering the model has already captured. For an ARIMA-only model hₜ is
+constant, and the statistics equal those on εₜ. (Before #170 both tests ran on εₜ.)
 
 - **`statistic`** (number): Test statistic value
 - **`p_value`** (number): p-value for the test
   - Values > 0.05 suggest adequate fit (no significant autocorrelation)
   - Values ≤ 0.05 suggest model inadequacy (significant autocorrelation remains)
-- **`dof`** (integer): Degrees of freedom of the χ² reference distribution: `lags`
-  minus the number of estimated model parameters
+- **`dof`** (integer): Degrees of freedom of the χ² reference distribution. Each test
+  subtracts the parameters of the equation it checks:
+  - `ljung_box_residuals`: `lags − (p + q)`, the ARMA orders (Box and Pierce 1970;
+    Ljung and Box 1978)
+  - `ljung_box_squared`: `lags − (P + Q)`, the GARCH orders (Li and Mak 1994, as
+    commonly applied, for example by R's `rugarch`); for an ARIMA-only model that is
+    `lags`, as in the McLeod–Li (1983) test
 - **`lags`** (integer): Number of lags tested
 
 #### Jarque-Bera Test (`jarque_bera`)

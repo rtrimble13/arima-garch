@@ -40,13 +40,14 @@ int handleDiagnostics(const std::string& modelFile, const std::string& dataFile,
         fmt::print("✅ Diagnostics completed\n\n");
         fmt::print("=== Diagnostic Tests ===\n\n");
 
-        fmt::print("Ljung-Box Test (raw residuals):\n");
+        fmt::print("Ljung-Box Test (standardized residuals z_t, DOF = lags - (p + q)):\n");
         fmt::print("  Statistic: {:.4f}\n", diagnostics.ljung_box_residuals.statistic);
         fmt::print("  P-value: {:.4f}\n", diagnostics.ljung_box_residuals.p_value);
         fmt::print("  DOF: {}\n", diagnostics.ljung_box_residuals.dof);
         fmt::print("  Lags: {}\n\n", diagnostics.ljung_box_residuals.lags);
 
-        fmt::print("Ljung-Box Test (squared residuals):\n");
+        fmt::print(
+            "Ljung-Box Test (squared standardized residuals z_t^2, DOF = lags - (P + Q)):\n");
         fmt::print("  Statistic: {:.4f}\n", diagnostics.ljung_box_squared.statistic);
         fmt::print("  P-value: {:.4f}\n", diagnostics.ljung_box_squared.p_value);
         fmt::print("  DOF: {}\n", diagnostics.ljung_box_squared.dof);

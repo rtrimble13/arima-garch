@@ -1,11 +1,14 @@
 #include "ag/diagnostics/DiagnosticReport.hpp"
+#include "ag/diagnostics/Residuals.hpp"
 #include "ag/models/ArimaGarchSpec.hpp"
 #include "ag/models/composite/ArimaGarchModel.hpp"
 #include "ag/simulation/ArimaGarchSimulator.hpp"
+#include "ag/stats/LjungBox.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <vector>
 
 #include "test_framework.hpp"
 
@@ -278,11 +281,9 @@ TEST(diagnostic_report_too_many_lags) {
 
 // Test with insufficient lags (lags <= number of parameters)
 TEST(diagnostic_report_insufficient_lags) {
-    // ARIMA(2,0,2)-GARCH(1,1)
-    // Total parameters via spec.totalParamCount():
-    //   ARIMA: p=2 AR + q=2 MA + 1 intercept = 5
-    //   GARCH: p=1 GARCH + q=1 ARCH + 1 omega = 3
-    //   Total = 8
+    // ARIMA(2,0,2)-GARCH(1,1). Each Ljung-Box test subtracts the orders of
+    // the equation it checks (issue #170): the residual test p + q = 4, the
+    // squared-residual test P + Q = 2. Lags must exceed both.
     ArimaGarchSpec spec(2, 0, 2, 1, 1);
     ArimaGarchParameters params(spec);
 
@@ -299,9 +300,8 @@ TEST(diagnostic_report_insufficient_lags) {
 
     bool caught_exception = false;
     try {
-        // Use only 8 lags, which equals the number of parameters
-        // This should fail since DOF would be 0
-        (void)computeDiagnostics(spec, params, data, 8, false);
+        // 4 lags equals p + q, so the residual test would have DOF 0.
+        (void)computeDiagnostics(spec, params, data, 4, false);
     } catch (const std::invalid_argument&) {
         caught_exception = true;
     }
@@ -488,6 +488,38 @@ TEST(diagnostic_report_bootstrap_vs_asymptotic_normal) {
 // ============================================================================
 // Main test runner
 // ============================================================================
+
+// On a correctly specified GARCH(1,1), filtered at its true parameters, the
+// Ljung-Box test on squared standardized residuals does not reject at 5%;
+// the same test on the raw squared residuals rejects overwhelmingly, which is
+// what the diagnostics used to report (issue #170).
+TEST(diagnostic_report_squared_test_uses_standardized_residuals) {
+    ArimaGarchSpec spec(0, 0, 0, 1, 1);
+    ArimaGarchParameters params(spec);
+    params.garch_params.omega = 0.05;
+    params.garch_params.alpha_coef[0] = 0.1;
+    params.garch_params.beta_coef[0] = 0.85;
+    const auto data = ArimaGarchSimulator(spec, params).simulate(2000, 170).returns;
+
+    const auto report = computeDiagnostics(spec, params, data, 10, false);
+    REQUIRE(report.ljung_box_squared.p_value > 0.05);
+    REQUIRE(report.ljung_box_residuals.p_value > 0.05);
+
+    // Each test subtracts the orders of the equation it checks.
+    REQUIRE(report.ljung_box_residuals.dof == 10);  // lags - (p + q), p = q = 0
+    REQUIRE(report.ljung_box_squared.dof == 8);     // lags - (P + Q), P = Q = 1
+
+    // The same statistic on the raw squared residuals rejects.
+    const auto residuals =
+        ag::diagnostics::computeResiduals(spec, params, data.data(), data.size());
+    std::vector<double> raw_squared;
+    for (double e : residuals.eps_t) {
+        raw_squared.push_back(e * e);
+    }
+    const auto raw = ag::stats::ljung_box_test(raw_squared, 10, 8);
+    REQUIRE(raw.p_value < 0.05);
+    REQUIRE(raw.statistic > 10.0 * report.ljung_box_squared.statistic);
+}
 
 int main() {
     report_test_results("Diagnostics: DiagnosticReport");
