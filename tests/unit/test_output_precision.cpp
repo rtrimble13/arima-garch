@@ -261,6 +261,46 @@ TEST(csv_and_json_writers_share_one_success_type) {
     std::filesystem::remove(jsonPath);
 }
 
+// A Student-t model saved and reloaded is simulated with Student-t
+// innovations, not silently as Normal (issue #169).
+TEST(simulate_from_saved_student_t_model_uses_student_t) {
+    const auto model_path = tempPath("ag_test_student_t_simmodel.json");
+    const auto out_path = tempPath("ag_test_student_t_simulate.csv");
+    auto saved = awkwardModel();
+    saved.setInnovation(ag::estimation::InnovationSpec::studentT(5.0));
+    REQUIRE(ag::io::JsonWriter::saveModel(model_path, saved).has_value());
+
+    auto model = ag::io::JsonReader::loadModel(model_path);
+    REQUIRE(model.has_value());
+    REQUIRE(model->getInnovation().isStudentT());
+    REQUIRE(model->getInnovation().df == 5.0);
+
+    const int length = 40;
+    const unsigned int seed = 7;
+    REQUIRE(ag::cli::handleSimulateFromModel(model_path.string(), 1, length, seed,
+                                             out_path.string(), false) == 0);
+    const auto rows = readNumericCsv(out_path);
+    std::filesystem::remove(model_path);
+    std::filesystem::remove(out_path);
+
+    ArimaGarchParameters params(model->getSpec());
+    params.arima_params = model->getArimaParams();
+    params.garch_params = model->getGarchParams();
+    ag::simulation::ArimaGarchSimulator simulator(model->getSpec(), params);
+    const unsigned int path_seed = seed ^ (std::hash<int>{}(0) + 0x9e3779b9);
+    const auto student_t = simulator.simulate(
+        length, path_seed, ag::simulation::InnovationDistribution::StudentT, 5.0);
+    const auto normal = simulator.simulate(length, path_seed);
+
+    REQUIRE(rows.size() == static_cast<std::size_t>(length));
+    bool differs_from_normal = false;
+    for (int i = 0; i < length; ++i) {
+        REQUIRE(sameBits(rows[i][2], student_t.returns[i]));
+        differs_from_normal = differs_from_normal || !sameBits(rows[i][2], normal.returns[i]);
+    }
+    REQUIRE(differs_from_normal);
+}
+
 int main() {
     report_test_results("Output precision");
     return get_test_result();

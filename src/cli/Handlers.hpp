@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "CliErrors.hpp"
+#include <fmt/core.h>
 
 namespace ag::cli {
 
@@ -31,12 +32,33 @@ inline std::vector<double> readDataOrFail(const std::string& dataFile, bool has_
 }
 
 /// Read a model file, or fail with exit code 3.
-inline ag::models::composite::ArimaGarchModel readModelOrFail(const std::string& modelFile) {
+///
+/// A file that records no innovation distribution (v1.3.0 or earlier, or
+/// written by hand) loads as Normal. When @p announceDefaultInnovation is set,
+/// the command says so on stderr (issue #169); a caller that states the
+/// distribution itself (ag filter --normal / --t-dist) passes false.
+inline ag::models::composite::ArimaGarchModel
+readModelOrFail(const std::string& modelFile, bool announceDefaultInnovation = true) {
     auto result = ag::io::JsonReader::loadModel(modelFile);
     if (!result) {
         throw InputError("Failed to load model from " + modelFile + ": " + result.error().message);
     }
+    if (announceDefaultInnovation) {
+        const auto json = ag::io::JsonReader::readFromFile(modelFile);
+        if (json && !ag::io::JsonReader::recordsInnovation(*json)) {
+            fmt::print(stderr,
+                       "Note: {} records no innovation distribution (written by v1.3.0 or "
+                       "earlier, or by hand); its innovations are taken as Normal\n",
+                       modelFile);
+        }
+    }
     return std::move(*result);
+}
+
+/// "Normal" or "Student-t(df=DF)", for messages.
+inline std::string describeInnovation(const ag::estimation::InnovationSpec& innovation) {
+    return innovation.isStudentT() ? fmt::format("Student-t(df={})", innovation.df)
+                                   : std::string("Normal");
 }
 
 /// Parse an ARIMA order argument, or fail with exit code 2.

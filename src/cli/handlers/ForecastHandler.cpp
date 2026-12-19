@@ -14,6 +14,10 @@ int handleForecast(const std::string& modelFile, int horizon, const std::string&
     return executeWithErrorHandling([&]() {
         fmt::print("Loading model from {}...\n", modelFile);
         auto model = readModelOrFail(modelFile);
+        // The mean and variance forecasts do not depend on the innovation
+        // distribution; say which one the model has, for whoever turns the
+        // variances into intervals (issue #169).
+        fmt::print("Innovations: {}\n", describeInnovation(model.getInnovation()));
 
         fmt::print("Generating {}-step ahead forecasts...\n", horizon);
 

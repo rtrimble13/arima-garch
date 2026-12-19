@@ -288,7 +288,7 @@ compare the variances, the log-likelihood and the forecasts.
 
 **Usage:**
 ```bash
-ag filter -m <model_file> -d <data_file> (--normal | --t-dist <df>) \
+ag filter -m <model_file> -d <data_file> [--normal | --t-dist <df>] \
           [-o <updated_model>] [--out-series <file>] [--out-summary <file>] \
           [--initial-variance <h0>] [--initial-sq-residual <e0sq>]
 ```
@@ -298,10 +298,11 @@ ag filter -m <model_file> -d <data_file> (--normal | --t-dist <df>) \
   written by hand (below)
 - `-d, --data` (required): Observations to apply, in CSV format.
   For a model with d > 0, these are levels; the model differences them
-- `--normal` or `--t-dist DF` (one is required): The innovation distribution for the
-  log-likelihood. A model file does not record its distribution, so the command refuses
-  (exit `2`) rather than assume one. `--t-dist` takes the same degrees of freedom as
-  `fit` (> 2)
+- `--normal` or `--t-dist DF` (optional, not both): The innovation distribution for the
+  log-likelihood. Without either, the model's own distribution is used (the model file's
+  `innovation`, written by `ag fit` and `ag select`). A file without it, such as a
+  minimal one written by hand, is taken as Normal and the command says so on stderr.
+  `--t-dist` takes the same degrees of freedom as `fit` (> 2)
 - `-o, --output` (optional): Write the updated model: the same parameters, with the
   state after the last observation. `ag forecast` on it forecasts from there, and
   `ag filter` on it continues the series. Its metadata keeps the input file's `seed`;

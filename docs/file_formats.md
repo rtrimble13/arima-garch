@@ -262,6 +262,10 @@ The model JSON file has the following structure:
       "initial_variance": 0.01,
       "initialized": true
     }
+  },
+  "innovation": {
+    "distribution": "Student-t",
+    "df": 6.0
   }
 }
 ```
@@ -383,6 +387,21 @@ GARCH model parameters:
 
 **Stationarity Constraint:**
 The sum α₁ + α₂ + ... + α_q + β₁ + β₂ + ... + βₚ must be < 1 for variance stationarity.
+
+#### `innovation` (object, optional)
+
+The innovation distribution the model was fitted under. `ag fit` and `ag select` write it.
+
+- **`distribution`** (string): `"Normal"` or `"Student-t"`
+- **`df`** (number, > 2): Degrees of freedom; present only for `"Student-t"`. This is the
+  unit-variance Student-t that the fit's likelihood uses.
+
+`ag simulate` draws its innovations from it, `ag diagnostics` tests under it (bootstrapped
+p-values for a Student-t with df < 30, as in `ag fit`'s report), `ag filter` evaluates its
+log-likelihood under it unless `--normal` or `--t-dist` says otherwise, and `ag forecast`
+prints it (its mean and variance forecasts do not depend on it). A file without the field,
+as v1.3.0 and earlier wrote them or as written by hand, loads as Normal. The command says
+so on stderr, except `ag filter` when the distribution is given on its command line.
 
 #### `state` (object, optional)
 

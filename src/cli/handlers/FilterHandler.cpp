@@ -34,15 +34,13 @@ std::optional<unsigned int> seedOf(const std::string& modelFile) {
 
 int handleFilter(const FilterRequest& request) {
     return executeWithErrorHandling([&]() {
-        // A model file does not record its innovation distribution, so the
-        // caller must state it; it is never assumed.
-        if (!request.use_normal && !request.use_student_t) {
-            throw UsageError("State the innovation distribution for the log-likelihood with "
-                             "--normal or --t-dist DF: the model file does not record it");
-        }
+        // The log-likelihood is evaluated under the model's own innovation
+        // distribution, which the model file records (issue #169). --normal or
+        // --t-dist DF evaluates it under another one instead.
+        const bool stated = request.use_normal || request.use_student_t;
 
         fmt::print("Loading model from {}...\n", request.model_file);
-        const auto model = readModelOrFail(request.model_file);
+        const auto model = readModelOrFail(request.model_file, !stated);
         const auto& spec = model.getSpec();
 
         fmt::print("Loading data from {}...\n", request.data_file);
@@ -50,21 +48,22 @@ int handleFilter(const FilterRequest& request) {
         fmt::print("Loaded {} observations\n", data.size());
 
         ag::api::FilterOptions options;
-        options.innovation =
-            request.use_student_t
-                ? ag::estimation::InnovationSpec{ag::estimation::InnovationDistribution::StudentT,
-                                                 request.student_t_df}
-                : ag::estimation::InnovationSpec::normal();
+        if (request.use_student_t) {
+            options.innovation = ag::estimation::InnovationSpec{
+                ag::estimation::InnovationDistribution::StudentT, request.student_t_df};
+        } else if (request.use_normal) {
+            options.innovation = ag::estimation::InnovationSpec::normal();
+        } else {
+            options.innovation = model.getInnovation();
+        }
         options.initial_variance = request.initial_variance;
         options.initial_squared_residual = request.initial_squared_residual;
 
-        const std::string dist_str = request.use_student_t
-                                         ? fmt::format("Student-t(df={})", request.student_t_df)
-                                         : std::string("Normal");
+        const std::string dist_str = describeInnovation(options.innovation);
         fmt::print("Filtering through ARIMA({},{},{})-GARCH({},{}) at fixed parameters, {} "
-                   "innovations...\n",
+                   "innovations{}...\n",
                    spec.arimaSpec.p, spec.arimaSpec.d, spec.arimaSpec.q, spec.garchSpec.p,
-                   spec.garchSpec.q, dist_str);
+                   spec.garchSpec.q, dist_str, stated ? "" : " (the model's)");
 
         ag::api::Engine engine;
         auto filter_result = engine.filter(model, data, options);
@@ -100,9 +99,9 @@ int handleFilter(const FilterRequest& request) {
             summary["observations"] = data.size();
             summary["observations_filtered"] = result.observations.size();
             summary["log_likelihood"] = result.log_likelihood;
-            summary["distribution"] = request.use_student_t ? "Student-t" : "Normal";
-            summary["df"] = request.use_student_t ? nlohmann::json(request.student_t_df)
-                                                  : nlohmann::json(nullptr);
+            summary["distribution"] = options.innovation.isStudentT() ? "Student-t" : "Normal";
+            summary["df"] = options.innovation.isStudentT() ? nlohmann::json(options.innovation.df)
+                                                            : nlohmann::json(nullptr);
             writeTextFile(request.summary_file,
                           [&](std::ofstream& file) { file << summary.dump(2) << "\n"; });
             fmt::print("Summary saved to {}\n", request.summary_file);

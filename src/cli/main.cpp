@@ -256,13 +256,15 @@ int main(int argc, char* argv[]) {
                        "standardized residual, log-likelihood term (CSV)");
     filter->add_option("--out-summary", filter_request.summary_file,
                        "Write the log-likelihood and observation counts (JSON)");
-    auto* filter_normal = filter->add_flag("--normal", filter_request.use_normal,
-                                           "Evaluate the log-likelihood under Normal innovations");
+    auto* filter_normal =
+        filter->add_flag("--normal", filter_request.use_normal,
+                         "Evaluate the log-likelihood under Normal innovations instead of "
+                         "the model's own distribution");
     auto* filter_t =
         filter
             ->add_option("--t-dist", filter_request.student_t_df,
                          "Evaluate the log-likelihood under Student-t innovations with these "
-                         "degrees of freedom (> 2)")
+                         "degrees of freedom (> 2) instead of the model's own distribution")
             ->check(kStudentTDf);
     filter_normal->excludes(filter_t);
     filter
