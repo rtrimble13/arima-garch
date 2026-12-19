@@ -13,7 +13,8 @@ namespace ag::cli {
 
 int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int maxGarchP,
                  int maxGarchQ, const std::string& criterion, const std::string& outputFile,
-                 int topK, bool no_header, unsigned int seed, bool timestamp) {
+                 int topK, bool no_header, unsigned int seed, bool timestamp,
+                 const std::string& column) {
     return executeWithErrorHandling([&]() {
         // An unknown criterion is refused, never silently replaced by BIC.
         ag::selection::SelectionCriterion crit = ag::selection::SelectionCriterion::BIC;
@@ -31,7 +32,7 @@ int handleSelect(const std::string& dataFile, int maxP, int maxD, int maxQ, int 
         }
 
         fmt::print("Loading data from {}...\n", dataFile);
-        auto data = readDataOrFail(dataFile, !no_header);
+        auto data = readDataOrFail(dataFile, !no_header, column);
         fmt::print("Loaded {} observations\n", data.size());
 
         ag::selection::CandidateGridConfig config(maxP, maxD, maxQ, maxGarchP, maxGarchQ);

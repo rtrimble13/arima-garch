@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -48,6 +49,15 @@ struct CsvReaderOptions {
      * @brief Delimiter character for separating columns.
      */
     char delimiter = ',';
+
+    /// Select a unique header by exact name instead of setting value_column.
+    std::optional<std::string> value_column_name;
+
+    /// Opt in to CLI-style safe inference when no column was selected explicitly.
+    bool require_unambiguous_column = false;
+
+    /// Refuse a positional selector that spells a header for a different column.
+    std::optional<std::string> value_column_index_token;
 };
 
 /**

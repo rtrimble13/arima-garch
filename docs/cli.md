@@ -66,7 +66,7 @@ ag fit -d <data_file> -a <arima_order> -g <garch_order> [-o <output_file>]
 ```
 
 **Options:**
-- `-d, --data` (required): Input data file in CSV format (uses first column)
+- `-d, --data` (required): Input data file in CSV format
 - `-a, --arima` (required): ARIMA order as `p,d,q` (e.g., `1,1,1`)
 - `-g, --garch` (required): GARCH order as `p,q` (e.g., `1,1`)
 - `-o, --output` (optional): Output model file in JSON format
@@ -295,7 +295,7 @@ ag filter -m <model_file> -d <data_file> (--normal | --t-dist <df>) \
 **Options:**
 - `-m, --model` (required): Model file (JSON). A fitted model's file, or a minimal one
   written by hand (below)
-- `-d, --data` (required): Observations to apply, in CSV format (first numeric column).
+- `-d, --data` (required): Observations to apply, in CSV format.
   For a model with d > 0, these are levels; the model differences them
 - `--normal` or `--t-dist DF` (one is required): The innovation distribution for the
   log-likelihood. A model file does not record its distribution, so the command refuses
@@ -379,7 +379,7 @@ ag filter -m fitted_model.json -d new_returns.csv --normal -o fitted_model_updat
 
 ### Input Data (CSV)
 
-The CLI expects CSV files with a header row. Only the first column is used:
+The CLI expects a CSV header unless you pass `--no-header`. A single numeric measurement column can be read directly:
 
 ```csv
 returns
@@ -389,13 +389,26 @@ returns
 ...
 ```
 
-For multi-column CSV files, the CLI will automatically use the first column:
+The `fit`, `select`, `diagnostics` and `filter` commands read the `return` column from
+the `observation,return,volatility` CSV written by `ag sim`. For other shapes,
+inference skips a column named `observation` and columns containing the exact
+sequence 1 through the number of rows. If more than one numeric candidate
+remains, or none remains, the command reports the available columns and exits 3.
 
-```csv
-date,returns,volume
-2024-01-01,0.012,1000
-2024-01-02,-0.005,1200
-...
+Use `--column NAME|INDEX` to make a deliberate choice. Names match one CSV
+header exactly. Column indexes start at 1 and also work with `--no-header`.
+If a number names one header and also points to a different position, the
+command exits 3. Use `--column name:1` for the header `1`, or
+`--column index:1` for the first column. Use `name:` for any numeric
+header when selecting by name. Explicit selections may choose a counter
+if it is the series you want to analyze.
+
+Missing or duplicate column names and unusable values exit 3. Invalid index
+syntax such as `0` and names supplied with `--no-header` exit 2.
+
+```bash
+ag fit -d observations.csv -a 0,0,0 -g 1,1 --column returns
+ag fit -d raw.csv --no-header -a 0,0,0 -g 1,1 --column 2
 ```
 
 **For detailed CSV format specifications and requirements, see [File Formats Documentation](file_formats.md).**

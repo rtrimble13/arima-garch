@@ -13,6 +13,50 @@ using ag::io::CsvReaderOptions;
 using ag::io::CsvWriter;
 using ag::io::CsvWriterOptions;
 
+TEST(csv_preserves_legacy_auto_detection_when_safe_inference_is_not_requested) {
+    CsvReaderOptions options;
+    options.has_header = true;
+    const auto result =
+        CsvReader::read_from_string("observation,return\n1,0.5\n2,-0.25\n", options);
+    REQUIRE(result.has_value());
+    REQUIRE((*result)[0] == 1.0);
+    REQUIRE((*result)[1] == 2.0);
+}
+
+TEST(csv_safe_inference_does_not_fall_back_from_damaged_simulation_returns) {
+    CsvReaderOptions options;
+    options.has_header = true;
+    options.require_unambiguous_column = true;
+    const auto result = CsvReader::read_from_string(
+        "observation,return,volatility\n1,bad,0.75\n2,-0.25,0.8\n", options);
+    REQUIRE(!result.has_value());
+    REQUIRE(result.error().message.find("'return' on line 2") != std::string::npos);
+}
+
+TEST(csv_named_value_column_requires_a_unique_header) {
+    CsvReaderOptions options;
+    options.has_header = true;
+    options.value_column_name = "value";
+    const auto result = CsvReader::read_from_string("value,value\n0.5,-0.25\n", options);
+    REQUIRE(!result.has_value());
+    REQUIRE(result.error().message.find("No unique column named 'value'") != std::string::npos);
+}
+
+TEST(csv_checks_for_a_header_that_conflicts_with_a_position) {
+    CsvReaderOptions options;
+    options.has_header = true;
+    options.value_column = 0;
+    options.value_column_index_token = "1";
+    const auto conflict = CsvReader::read_from_string("observation,1\n1,0.5\n2,-0.25\n", options);
+    REQUIRE(!conflict.has_value());
+    REQUIRE(conflict.error().message.find("--column name:1") != std::string::npos);
+
+    const auto same_column =
+        CsvReader::read_from_string("1,return\n0.5,1.25\n-0.25,-0.5\n", options);
+    REQUIRE(same_column.has_value());
+    REQUIRE((*same_column)[0] == 0.5);
+}
+
 // Test reading a simple CSV file without header
 TEST(csv_read_simple) {
     // Path is relative to build/tests directory where ctest runs the executable

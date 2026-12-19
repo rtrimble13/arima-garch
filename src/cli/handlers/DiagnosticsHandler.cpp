@@ -13,13 +13,13 @@
 namespace ag::cli {
 
 int handleDiagnostics(const std::string& modelFile, const std::string& dataFile,
-                      const std::string& outputFile, bool no_header) {
+                      const std::string& outputFile, bool no_header, const std::string& column) {
     return executeWithErrorHandling([&]() {
         fmt::print("Loading model from {}...\n", modelFile);
         const auto model = readModelOrFail(modelFile);
 
         fmt::print("Loading data from {}...\n", dataFile);
-        auto data = readDataOrFail(dataFile, !no_header);
+        auto data = readDataOrFail(dataFile, !no_header, column);
         fmt::print("Loaded {} observations\n", data.size());
 
         const std::size_t ljung_box_lags = std::min(static_cast<std::size_t>(10), data.size() / 5);

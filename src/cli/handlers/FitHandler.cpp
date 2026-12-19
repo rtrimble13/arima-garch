@@ -12,7 +12,8 @@ namespace ag::cli {
 
 int handleFit(const std::string& dataFile, const std::string& arimaOrder,
               const std::string& garchOrder, const std::string& outputFile, bool no_header,
-              bool use_student_t, double student_t_df, unsigned int seed, bool timestamp) {
+              bool use_student_t, double student_t_df, unsigned int seed, bool timestamp,
+              const std::string& column) {
     return executeWithErrorHandling([&]() {
         if (arimaOrder.empty() && garchOrder.empty()) {
             throw UsageError("Must specify at least --arima or --garch parameters");
@@ -31,7 +32,7 @@ int handleFit(const std::string& dataFile, const std::string& arimaOrder,
         const ag::models::ArimaGarchSpec spec = specOrFail(p, d, q, P, Q);
 
         fmt::print("Loading data from {}...\n", dataFile);
-        auto data = readDataOrFail(dataFile, !no_header);
+        auto data = readDataOrFail(dataFile, !no_header, column);
         fmt::print("Loaded {} observations\n", data.size());
 
         const std::string dist_str = use_student_t
