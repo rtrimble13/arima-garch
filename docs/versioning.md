@@ -118,7 +118,7 @@ hardcoded strings.
 
 ```toml
 [build-system]
-requires = ["setuptools>=64", "setuptools-scm>=8", "wheel"]
+requires = ["setuptools>=77", "setuptools-scm>=8", "wheel"]
 
 [project]
 dynamic = ["version"]   # version comes from setuptools-scm, not from this file
