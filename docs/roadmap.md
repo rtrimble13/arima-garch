@@ -20,10 +20,10 @@ once, in fafnir's
 and this file uses those numbers. The project's requirement IDs (RV1–RV17) are
 defined there too.
 
-- **Status (2026-12-27):** built. All ten issues (#162 to #171) are closed. The six
+- **Status (2026-12-27):** done. All ten issues (#162 to #171) are closed. The six
   marked **G2** were released in v1.4.0 (2026-12-06), and gate **G2** passed on
-  2026-12-07 with norn's cross-check on that release. The other four are merged and
-  waiting for v1.5.0.
+  2026-12-07 with norn's cross-check on that release. The other four were
+  released in v1.5.0 (2026-12-27).
 - **Decision:** [ADR 0001](adr/0001-role-in-the-forecast-platform.md). arima-garch is
   the independent reference that norn's CI cross-checks its GARCH implementation
   against, not the production engine.
@@ -39,10 +39,9 @@ defined there too.
 - [x] The six issues marked **G2** are merged and released in one tagged version (v1.4.0).
 - [x] Every issue in the milestone is closed, or moved to [Later](#later) by the
   owner with a reason.
-- [ ] `docs/cli.md` and `docs/file_formats.md` describe the CLI and the model file
+- [x] `docs/cli.md` and `docs/file_formats.md` describe the CLI and the model file
   as released: the exit codes, `--seed`, `ag filter`, `--no-diagnostics`, the new
-  model-file fields. (Written; `--no-diagnostics` and the newest model-file fields are
-  released with v1.5.0.)
+  model-file fields. (v1.5.0 released the last of them.)
 - [x] ADR 0001 is Accepted (2026-12-06).
 
 **Releases.** Since [ADR 0002](adr/0002-every-version-on-main-is-a-release.md), merging
