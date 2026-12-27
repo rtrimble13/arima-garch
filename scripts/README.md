@@ -4,32 +4,25 @@ This directory contains utility scripts for the arima-garch project.
 
 ## Version Management
 
-### update_version.sh
+See [docs/versioning.md](../docs/versioning.md) for the process.
 
-Updates the project version across all relevant files in the codebase.
+### release.sh
 
-**Usage:**
+Shows and raises the version in `VERSION`. It never pushes or tags: merging the pull
+request publishes the release.
+
 ```bash
-./scripts/update_version.sh <new_version>
+./scripts/release.sh               # the version, the latest release, what merged since
+./scripts/release.sh bump minor    # or patch, major, X.Y.Z
 ```
 
-**Example:**
+### check_version.sh
+
+Checks the version rules, as CI's `version` job does on every pull request.
+
 ```bash
-./scripts/update_version.sh 0.2.0
+./scripts/check_version.sh --base origin/main
 ```
-
-**What it does:**
-- Validates the version format (must be X.Y.Z semantic versioning)
-- Extracts the current version from each file
-- Updates the version in:
-  - `CMakeLists.txt` (project VERSION)
-  - `src/cli/main.cpp` (CLI version flag)
-  - `python/ag_viz/__init__.py` (__version__)
-- Reports old version, new version, and files updated
-
-**Exit codes:**
-- `0`: Version updated successfully
-- `1`: Invalid arguments or version format
 
 ## Formatting Scripts
 

@@ -1,9 +1,10 @@
 # GetVersion.cmake
 #
-# Single source of truth for the arima-garch project version.
+# Resolves the arima-garch project version at configure time.
 #
-# The authoritative version is the most recent `vX.Y.Z` git tag.
-# This module resolves it at configure time and exposes:
+# The version is declared in the VERSION file, and the release workflow makes the
+# `vX.Y.Z` git tag from it. A build in a clone reads the tag, so that a build
+# between releases says which commit it is. This module exposes:
 #
 #   AG_VERSION_FULL    - Descriptive string, e.g. "1.1.3"
 #                        or "1.1.3-4-gabc1234-dirty" between tags
@@ -15,8 +16,7 @@
 #
 # Resolution order:
 #   1. `git describe --tags --match v*.*.* --dirty` in the repo root.
-#   2. A `VERSION` file at the repo root (written by the release
-#      workflow into source tarballs that have no .git).
+#   2. The `VERSION` file at the repo root, for a source tree without .git.
 #   3. The literal "0.0.0-unknown" fallback.
 #
 # See docs/versioning.md for the full release workflow.

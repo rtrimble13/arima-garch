@@ -42,8 +42,10 @@ defined there too.
   model-file fields.
 - [ ] ADR 0001 is Accepted.
 
-**Releases.** arima-garch's version is the git tag, computed by Release Drafter from
-the labels on merged pull requests ([versioning.md](versioning.md)). Each issue below
+**Releases.** Since [ADR 0002](adr/0002-every-version-on-main-is-a-release.md), merging
+a pull request that raises `VERSION` publishes the release
+([versioning.md](versioning.md)). When these issues were worked, the version was the
+git tag, computed by Release Drafter from the labels on merged pull requests. Each issue below
 is fixed in its own pull request. The pull request carries the project's labels
 (`op-forecasts`, `milestone:VM-A0`) and the Release Drafter labels named in its issue:
 one for its category (`fix`, `feature`, `documentation`) and one for its version bump
