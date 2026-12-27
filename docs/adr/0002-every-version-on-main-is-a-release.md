@@ -1,7 +1,6 @@
 # ADR 0002: every version that reaches main is a release
 
-- Status: Proposed. The owner asked for it on 2026-12-27; merging its pull request
-  accepts it.
+- Status: Accepted (the owner, 2026-12-27, by merging #196)
 - Date: 2026-12-27
 - Related: [versioning.md](../versioning.md);
   [ADR 0001](0001-role-in-the-forecast-platform.md), whose decision 5 this replaces
