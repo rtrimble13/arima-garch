@@ -7,6 +7,31 @@ on:
     branches: [ main, develop ]
 
 jobs:
+  # The version rules (scripts/check_version.sh): every version on main is a
+  # release, so a pull request that changes what ships raises VERSION. They are
+  # judged against the base branch and the tags, so this checkout has the history.
+  version:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Version rules
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        if [[ -n "${BASE_REF}" ]]; then
+          scripts/check_version.sh --base "origin/${BASE_REF}"
+        else
+          scripts/check_version.sh
+        fi
+
   format-check:
     runs-on: ubuntu-latest
     

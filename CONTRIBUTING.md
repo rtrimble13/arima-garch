@@ -253,44 +253,33 @@ Closes #42
    - Code follows style guidelines
    - Documentation updated if needed
 
-### Changelog Automation
+### Versions and Release Notes
 
-This project uses [Release Drafter](https://github.com/release-drafter/release-drafter) to automatically maintain draft release notes.
+Every version that reaches `main` is a release, published when its pull request
+merges. See [docs/versioning.md](docs/versioning.md).
 
-#### For Contributors
-
-When creating a pull request:
-
+- **Raise the version if you change what ships** (`src/`, `include/`, `cmake/`,
+  `CMakeLists.txt`, `python/ag_viz/`, `python/pyproject.toml`): run
+  `scripts/release.sh bump patch|minor|major` and commit `VERSION`. CI's `version`
+  job fails without it. A change to docs, tests, examples or tooling leaves the
+  version alone.
+  - `major` - Breaking changes
+  - `minor` - New features, and fixes that move a reported number or a file format
+  - `patch` - Other bug fixes
 - **Use a descriptive title** - it will appear directly in the release notes
-- **Apply appropriate labels** to categorize your change:
+- **Apply appropriate labels**, which group the change in the release notes
+  ([`.github/release.yml`](.github/release.yml)):
   - `feature` or `enhancement` - New features (🚀 Features)
   - `fix`, `bugfix`, or `bug` - Bug fixes (🐛 Bug Fixes)
   - `documentation` or `docs` - Documentation changes (📝 Documentation)
   - `chore` or `maintenance` - Maintenance tasks (🧰 Maintenance)
   - `config` or `ci` - Configuration changes (🔧 Configuration)
   - `performance` or `optimization` - Performance improvements (⚡ Performance)
-- **Add version bump labels** to indicate the type of version change:
-  - `major` or `breaking` - Breaking changes (major version bump)
-  - `minor` or `feature` - New features (minor version bump)
-  - `patch`, `fix`, or `bugfix` - Bug fixes (patch version bump)
-  - If no version label is specified, `patch` is assumed
 
-#### For Maintainers
-
-Draft releases are automatically updated as PRs are merged to main:
-
-1. **View draft releases** at: https://github.com/rtrimble13/arima-garch/releases
-2. **Review and edit** the draft release notes as needed
-3. **When ready to release**:
-   - Create and push a version tag: `git tag v1.2.3 && git push origin v1.2.3`
-   - The release workflow will automatically build and upload artifacts
-   - The draft release notes will be used for the published release
-   - If no draft exists, release notes will be auto-generated from commits
-
-> **Note:** The tag is the only place a version is declared. The C++
-> library, the CLI `--version` flag, embedded JSON metadata, and the
-> Python `ag-viz` package all derive their version from the tag at
-> configure/install time. Do not edit version constants in source.
+> **Note:** `VERSION` is the only place a version is declared. The release
+> workflow makes the tag from it, and the C++ library, the CLI `--version`
+> flag, embedded JSON metadata and the Python `ag-viz` package read that tag
+> at configure/install time. Do not edit version constants in source.
 > See [docs/versioning.md](docs/versioning.md) for the full mechanism.
 
 

@@ -1,0 +1,19 @@
+# How GitHub groups merged pull requests in a release's generated notes
+# (release.yml in workflows/ publishes with --generate-notes). A pull request
+# appears under the first category that has one of its labels.
+changelog:
+  categories:
+    - title: '🚀 Features'
+      labels: [feature, enhancement]
+    - title: '🐛 Bug Fixes'
+      labels: [fix, bugfix, bug]
+    - title: '⚡ Performance'
+      labels: [performance, optimization]
+    - title: '🧰 Maintenance'
+      labels: [chore, maintenance]
+    - title: '🔧 Configuration'
+      labels: [config, ci]
+    - title: '📝 Documentation'
+      labels: [documentation, docs]
+    - title: 'Other changes'
+      labels: ['*']

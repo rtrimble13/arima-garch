@@ -1,56 +1,56 @@
 # Versioning
 
-The single source of truth for the project version is the most recent
-`vX.Y.Z` **git tag**. Both the C++ library and the Python `ag-viz`
-package derive their version from it; nothing is hardcoded in source.
-
-This document explains how the system works so that maintainers can cut
-releases confidently and contributors understand what they will see
-during local development.
+**Every version that reaches `main` is a release**
+([ADR 0002](adr/0002-every-version-on-main-is-a-release.md)). The version is
+written once, in the [`VERSION`](../VERSION) file. A pull request that changes what
+ships raises it, and merging that pull request publishes the release: the tag
+`vX.Y.Z`, the archive and the notes. Nobody tags by hand.
 
 ## TL;DR
 
-- **Maintainers cutting a release:** push a `vX.Y.Z` tag. That's it.
-  Do not edit any version constants by hand.
+- **Changing what ships:** run `scripts/release.sh bump patch|minor|major` and
+  commit `VERSION` with the change. Merging it publishes the release.
+- **Changing only docs, tests, examples or tooling:** leave `VERSION` alone. The
+  merge releases nothing.
 - **Contributors building locally:** your binary reports something like
   `1.1.3-4-gabc1234-dirty`. That's expected, and it's useful for bug
   triage.
-- **Consumers of release tarballs:** the version is baked in. They
-  don't need git or any extra tools.
+- **Consumers of source archives:** the version is in `VERSION`. They don't need
+  git or any extra tools.
 
 ## The release flow
 
-The release process is unchanged from before — you still tag and push,
-and [Release Drafter](https://github.com/release-drafter/release-drafter)
-still computes the next version from PR labels (`major`, `minor`,
-`patch`, etc.; see [CONTRIBUTING.md](../CONTRIBUTING.md#changelog-automation)).
-What changed is what happens *after* the tag push.
-
-1. Merge PRs into `main` with appropriate labels.
-2. Review the draft release notes that Release Drafter maintains.
-3. When ready, tag and push:
+1. A pull request that changes what ships (`src/`, `include/`, `cmake/`,
+   `CMakeLists.txt`, `python/ag_viz/`, `python/pyproject.toml`) raises the version:
 
    ```bash
-   git tag v1.2.3 && git push origin v1.2.3
+   scripts/release.sh               # the version, the latest release, what merged since
+   scripts/release.sh bump minor    # or patch, major, X.Y.Z: from the version on main
    ```
 
-4. [`.github/workflows/release.yml`](../.github/workflows/release.yml)
-   fires on the tag push. It:
-   - Extracts `1.2.3` from the ref.
-   - Writes a `VERSION` file at the repo root (a fallback for source
-     consumers — see "Source tarballs" below).
-   - Configures CMake. `cmake/GetVersion.cmake` runs
-     `git describe --tags --match 'v*.*.*' --dirty`, gets `v1.2.3`
-     back, strips the `v`, and exposes the result to the build.
-   - `configure_file` writes `include/ag/Version.hpp` into the build
-     directory with `ag::kVersion = "1.2.3"`.
-   - The library and CLI consume that constant. `./ag --version`
-     prints `1.2.3`. Saved-model JSON metadata embeds `1.2.3`.
-   - The artifact is packaged and the GitHub Release is published.
+2. CI's `version` job (`scripts/check_version.sh`) holds it to these rules:
+   - `VERSION` is `X.Y.Z`, and never below the latest release;
+   - in a pull request that changes what ships, it is above the base branch's;
+   - once what ships differs from the latest release, it is above that release.
+3. The pull request merges. [`.github/workflows/release.yml`](../.github/workflows/release.yml)
+   finds that the version on `main` has no published release, and:
+   - checks out the merge commit and tags the runner's own clone `vX.Y.Z`, so that
+     the build resolves the release's version (below);
+   - builds, runs the tests, and checks that `ag --version` prints `X.Y.Z`;
+   - creates the tag at that commit and the GitHub release, with the archive, its
+     checksum and notes generated from the merged pull requests' titles, grouped by
+     label ([`.github/release.yml`](../.github/release.yml)).
 
-**You never edit `CMakeLists.txt`, `main.cpp`, or any
-`__version__ = "..."` line.** The tag is the only place a version is
-declared.
+If a build or test fails, nothing is tagged or published. After a transient failure,
+run the workflow again from the Actions tab. After a real one, merge the fix. If the fix
+changes what ships it takes the next version, and the failed one is never released.
+
+**Which bump:** `major` for a breaking change, `minor` for a new feature or a fix
+that moves a reported number or a file format, `patch` for any other fix.
+
+**You never edit `CMakeLists.txt`, `main.cpp`, or any `__version__ = "..."` line.**
+`VERSION` is the only place a version is declared, and the tag made from it is what
+builds read.
 
 ## How the version is resolved
 
@@ -62,8 +62,9 @@ It tries each source in order:
    repo root. On a tagged commit this returns `v1.2.3`; between tags
    it returns `v1.2.3-4-gabc1234` (4 commits past, short sha
    `abc1234`); with uncommitted changes a `-dirty` suffix is appended.
-2. **`VERSION` file** at the repo root. Written by the release
-   workflow into source tarballs. Used when `.git` is absent.
+2. **`VERSION` file** at the repo root. Used when `.git` is absent. In a clone it is
+   not used: a build past the last tag reports the tag it follows, not the version
+   it will release.
 3. **`0.0.0-unknown`.** Final fallback so configure never fails.
 
 It exposes two variables:
@@ -179,8 +180,9 @@ make reconfigure        # via the project Makefile
 cmake --preset ninja-release
 ```
 
-The CI release workflow always configures from a clean checkout, so
-this only affects local builds.
+The release workflow always configures from a clean checkout, so
+this only affects local builds. It creates the tag on GitHub, so fetch it first:
+`git fetch --tags`.
 
 ### Source tarballs (no `.git`)
 
@@ -188,21 +190,17 @@ GitHub source tarballs (the auto-generated zip/tar.gz on the Releases
 page, or anything from `git archive`) lack a `.git` directory. To
 support those:
 
-- The release workflow writes a `VERSION` file at the repo root before
-  configuring. If you ever produce a source tarball manually, include
-  that file.
+- `VERSION` is committed, so every source archive has it. An archive of `main`
+  between releases reports the last version set there, without a commit.
 - `cmake/GetVersion.cmake` reads `VERSION` when git is unavailable.
 - For Python, setuptools-scm bakes `_version.py` into any built sdist
   or wheel, so installed consumers don't need git.
 
 ### `workflow_dispatch` runs
 
-The release workflow can be triggered manually
-(`workflow_dispatch`). In that case there is no tag, and the workflow
-substitutes `0.1.0` as a placeholder version for the build. The
-resulting artifact is not published as a release. This path exists
-only for verifying that the workflow itself works; do not rely on its
-version output.
+The release workflow can be run by hand from the Actions tab, on `main` only. It does
+what a push does: it publishes the version on `main` if that has no release, and
+otherwise finds nothing to do.
 
 ### PEP 440 local segments in the Python version
 
@@ -226,14 +224,16 @@ version is clean) rather than from arbitrary HEAD.
 | [`src/io/Json.cpp`](../src/io/Json.cpp)                              | Reads `ag::kVersion` for saved-model metadata              |
 | [`python/pyproject.toml`](../python/pyproject.toml)                  | Configures setuptools-scm                                  |
 | [`python/ag_viz/__init__.py`](../python/ag_viz/__init__.py)          | Reads `__version__` from generated `_version.py`           |
-| [`.github/workflows/release.yml`](../.github/workflows/release.yml)  | Writes `VERSION` file before configure                     |
+| [`VERSION`](../VERSION)                                              | The version this commit releases                           |
+| [`scripts/release.sh`](../scripts/release.sh)                        | Shows and raises the version                               |
+| [`scripts/check_version.sh`](../scripts/check_version.sh)            | The rules CI holds the version to                          |
+| [`.github/workflows/release.yml`](../.github/workflows/release.yml)  | Builds, tags and publishes the version on `main`           |
+| [`.github/release.yml`](../.github/release.yml)                      | Groups the release notes by label                          |
 
 ## If something looks wrong
 
 - `./ag --version` shows `0.0.0-unknown`: the build is missing both
-  `.git` and a `VERSION` file. If this is a CI build, check the
-  "Write VERSION file" step. If local, you probably built from an
-  exported tarball — drop a `VERSION` file at the repo root.
+  `.git` and the `VERSION` file. Restore `VERSION` at the repo root.
 - Version doesn't update after a new tag locally: run `make reconfigure`.
 - `ag_viz.__version__` is `0.0.0+unknown`: setuptools-scm couldn't
   find a tag *and* `_version.py` wasn't generated. Re-install with

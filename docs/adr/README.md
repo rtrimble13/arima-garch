@@ -9,7 +9,7 @@ rejected. Read the relevant record before redesigning what it decided.
 
 - **One file per decision**, in this folder, named `NNNN-short-slug.md`, numbered
   from 0001 in the order written and never renumbered. The next free number is
-  **0002**.
+  **0003**.
 - **This README is the index.** A pull request that adds or supersedes a record
   updates the table below in the same pull request.
 - **The format is fafnir's**, which the neighbouring repositories (fu, portable,
@@ -32,7 +32,7 @@ rejected. Read the relevant record before redesigning what it decided.
   are the record.
 - **A record is a documentation change.** Its pull request takes the
   `documentation` label (see [versioning.md](../versioning.md) and
-  [CONTRIBUTING.md](../../CONTRIBUTING.md#changelog-automation)). The code changes
+  [CONTRIBUTING.md](../../CONTRIBUTING.md#versions-and-release-notes)). The code changes
   a record calls for come in their own pull requests, with their own labels.
 
 The plan that follows from the records is in [roadmap.md](../roadmap.md).
@@ -42,3 +42,4 @@ The plan that follows from the records is in [roadmap.md](../roadmap.md).
 | ADR | Decision | Status | RV-IDs |
 |---|---|---|---|
 | [0001](0001-role-in-the-forecast-platform.md) | arima-garch is the independent reference that norn's CI cross-checks its GARCH implementation against, not the forecast platform's production engine | Accepted | RV10, RV11 |
+| [0002](0002-every-version-on-main-is-a-release.md) | Every version that reaches `main` is a release: the version is written in `VERSION`, and merging publishes it | Proposed | — |

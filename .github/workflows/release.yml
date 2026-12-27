@@ -1,198 +1,153 @@
 name: Release
 
+# Publishes the version on main when it has no GitHub release yet: every version
+# that reaches main is a release (docs/adr/0002). A pull request that changes what
+# ships raises VERSION (scripts/check_version.sh holds it to that), so its merge is
+# the release. This builds and tests the merge commit, checks that the binary
+# reports the version, then creates the tag vX.Y.Z at that commit and the GitHub
+# release with the archive. A push that leaves the version as released finds
+# nothing to do, in a few seconds. See docs/versioning.md.
 on:
   push:
-    tags:
-      - 'v*.*.*'
+    branches: [main]
+  # By hand, from the Actions tab: after a transient failure.
   workflow_dispatch:
 
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  # One release at a time, and never cancelled half-way.
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  build-and-release:
-    name: Build and Release on Linux
+  plan:
     runs-on: ubuntu-latest
-    
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      commit: ${{ steps.plan.outputs.commit }}
+      tagged: ${{ steps.plan.outputs.tagged }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-    
-    - name: Extract version from tag
-      id: get_version
-      shell: bash
-      run: |
-        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-          VERSION="0.1.0"
-        else
-          VERSION=${GITHUB_REF#refs/tags/v}
-        fi
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "Version: $VERSION"
+      - uses: actions/checkout@v4
+        with:
+          # The tags: whether this version is already released.
+          fetch-depth: 0
 
-    # Write a VERSION file so source consumers without .git still
-    # resolve the right version. See docs/versioning.md.
-    - name: Write VERSION file
-      shell: bash
-      run: echo "${{ steps.get_version.outputs.version }}" > VERSION
+      - name: Find the release that is due
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::A release publishes from main; this run is on ${GITHUB_REF}." >&2
+            exit 1
+          fi
+          plan="$(scripts/release.sh plan)"
+          version="$(sed -n 's/^version=//p' <<< "${plan}")"
+          # The tags endpoint returns published releases only. `gh release view`
+          # would also find a draft, and take it for the release.
+          if out="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/v${version}" --jq .tag_name 2>&1)"; then
+            echo "v${version} is published; nothing to release." | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          elif ! grep -q 'HTTP 404' <<< "${out}"; then
+            echo "::error::Could not ask GitHub whether v${version} is published: ${out}" >&2
+            exit 1
+          fi
+          echo "Releasing v${version}." | tee -a "${GITHUB_STEP_SUMMARY}"
+          echo "${plan}" >> "${GITHUB_OUTPUT}"
 
-    - name: Setup CMake
-      uses: lukka/get-cmake@latest
-    
-    - name: Install dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y build-essential
-    
-    - name: Configure CMake
-      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-    
-    - name: Build
-      run: cmake --build build --config Release
-    
-    - name: Run tests
-      run: ctest --test-dir build --output-on-failure
-    
-    - name: Prepare release artifacts
-      run: |
-        ARTIFACT_NAME="arima-garch-${{ steps.get_version.outputs.version }}-linux-x86_64"
-        mkdir -p "${ARTIFACT_NAME}"
-        
-        # Copy executable
-        cp build/src/ag "${ARTIFACT_NAME}/"
-        
-        # Copy static library
-        cp build/src/libarimagarch.a "${ARTIFACT_NAME}/"
-        
-        # Copy headers
-        mkdir -p "${ARTIFACT_NAME}/include"
-        cp -r include/ag "${ARTIFACT_NAME}/include/"
-        
-        # Copy documentation
-        cp README.md LICENSE CONTRIBUTING.md "${ARTIFACT_NAME}/"
-        
-        # Copy examples
-        mkdir -p "${ARTIFACT_NAME}/examples"
-        cp examples/*.cpp "${ARTIFACT_NAME}/examples/" 2>/dev/null || true
-        cp examples/CMakeLists.txt "${ARTIFACT_NAME}/examples/" 2>/dev/null || true
-        cp examples/returns.csv "${ARTIFACT_NAME}/examples/" 2>/dev/null || true
-        
-        # Create archive
-        tar -czf "${ARTIFACT_NAME}.tar.gz" "${ARTIFACT_NAME}"
-        
-        # Generate checksum
-        sha256sum "${ARTIFACT_NAME}.tar.gz" > "${ARTIFACT_NAME}.tar.gz.sha256"
-        
-        echo "artifact_name=${ARTIFACT_NAME}.tar.gz" >> $GITHUB_ENV
-        echo "checksum_name=${ARTIFACT_NAME}.tar.gz.sha256" >> $GITHUB_ENV
-    
-    - name: Upload artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: linux-x86_64-artifacts
-        path: |
-          ${{ env.artifact_name }}
-          ${{ env.checksum_name }}
-        retention-days: 1
-
-  create-release:
-    name: Create GitHub Release
-    needs: build-and-release
+  build:
+    name: Build and test the release
+    needs: plan
+    if: needs.plan.outputs.version != ''
     runs-on: ubuntu-latest
-    
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-    
-    - name: Extract version from tag
-      id: get_version
-      shell: bash
-      run: |
-        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-          VERSION="0.1.0"
-          TAG_NAME="v0.1.0-manual"
-        else
-          VERSION=${GITHUB_REF#refs/tags/v}
-          TAG_NAME=${GITHUB_REF#refs/tags/}
-        fi
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
-        echo "Version: $VERSION"
-        echo "Tag: $TAG_NAME"
-    
-    - name: Check if pre-release
-      id: check_prerelease
-      shell: bash
-      run: |
-        TAG="${{ steps.get_version.outputs.tag_name }}"
-        if [[ "$TAG" == *"-alpha"* ]] || [[ "$TAG" == *"-beta"* ]] || [[ "$TAG" == *"-rc"* ]]; then
-          echo "prerelease=true" >> $GITHUB_OUTPUT
-        else
-          echo "prerelease=false" >> $GITHUB_OUTPUT
-        fi
-    
-    - name: Download all artifacts
-      uses: actions/download-artifact@v4
-      with:
-        path: release-artifacts
-    
-    - name: Display structure of downloaded files
-      run: ls -R release-artifacts
-    
-    - name: Fetch draft release notes
-      id: fetch_draft
-      if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-      uses: actions/github-script@v7
-      with:
-        script: |
-          const releases = await github.rest.repos.listReleases({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-          });
-          
-          const draft = releases.data.find(release => release.draft);
-          if (draft) {
-            core.setOutput('body', draft.body);
-            core.setOutput('found', 'true');
-          } else {
-            core.setOutput('found', 'false');
-          }
-    
-    - name: Create Release
-      uses: softprops/action-gh-release@v1
-      if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-      with:
-        tag_name: ${{ steps.get_version.outputs.tag_name }}
-        name: Release ${{ steps.get_version.outputs.tag_name }}
-        # Use draft release notes if available, otherwise auto-generate
-        body: ${{ steps.fetch_draft.outputs.found == 'true' && steps.fetch_draft.outputs.body || '' }}
-        generate_release_notes: ${{ steps.fetch_draft.outputs.found != 'true' }}
-        prerelease: ${{ steps.check_prerelease.outputs.prerelease }}
-        files: |
-          release-artifacts/**/*.tar.gz
-          release-artifacts/**/*.sha256
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    
-    - name: Manual Release Summary
-      if: github.event_name == 'workflow_dispatch'
-      run: |
-        echo "## Manual Release Build Completed" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "This was a manual workflow dispatch. To create a release, push a version tag:" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo '```bash' >> $GITHUB_STEP_SUMMARY
-        echo 'git tag v${{ steps.get_version.outputs.version }}' >> $GITHUB_STEP_SUMMARY
-        echo 'git push origin v${{ steps.get_version.outputs.version }}' >> $GITHUB_STEP_SUMMARY
-        echo '```' >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "### Built Artifacts:" >> $GITHUB_STEP_SUMMARY
-        echo "- Linux x86_64" >> $GITHUB_STEP_SUMMARY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          fetch-depth: 0
+
+      # The build takes its version from the tag (cmake/GetVersion.cmake), and the
+      # tag is published only once this build has passed. So tag this runner's clone.
+      - name: Tag the local clone
+        if: needs.plan.outputs.tagged != 'true'
+        run: git tag "v${VERSION}"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential
+
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release -j "$(nproc)"
+
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: The binary must report the release's version
+        run: |
+          set -euo pipefail
+          reported="$(build/src/ag --version)"
+          echo "release: ${VERSION}  binary: ${reported}"
+          if [[ "${reported}" != "${VERSION}" ]]; then
+            echo "::error::v${VERSION} is due, but the binary reports '${reported}'." >&2
+            exit 1
+          fi
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          name="arima-garch-${VERSION}-linux-x86_64"
+          mkdir -p "${name}/include" "${name}/examples"
+          cp build/src/ag build/src/libarimagarch.a "${name}/"
+          cp -r include/ag "${name}/include/"
+          cp README.md LICENSE CONTRIBUTING.md "${name}/"
+          cp examples/*.cpp examples/CMakeLists.txt examples/returns.csv "${name}/examples/"
+          tar -czf "${name}.tar.gz" "${name}"
+          sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: |
+            *.tar.gz
+            *.tar.gz.sha256
+          if-no-files-found: error
+
+  publish:
+    name: Tag and publish
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      TAGGED: ${{ needs.plan.outputs.tagged }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x86_64
+          path: dist
+
+      # The release creates the tag at the commit built. A tag already there (pushed
+      # by hand) is used as it is: plan took its commit.
+      - name: Create the tag and the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          where=(--target "${COMMIT}")
+          [[ "${TAGGED}" == "true" ]] && where=(--verify-tag)
+          gh release create "v${VERSION}" dist/*.tar.gz dist/*.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Release v${VERSION}" \
+            "${where[@]}" \
+            --generate-notes
